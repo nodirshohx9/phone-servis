@@ -259,12 +259,17 @@ function showDecoyLock() {
     const decoy = $('#decoy');
     const help = $('#helpModal');
     const btn = $('#helpBtn');
+    const box = $('#helpText');
+    const send = $('#helpSend');
     decoy.hidden = false;
     help.hidden = true;
+    if (box) box.value = '';
     const unlock = () => {
       window.onBio = null;
       btn.onclick = null;
       help.onclick = null;
+      if (send) send.onclick = null;
+      if (box) box.onkeydown = null;
       decoy.hidden = true;
       help.hidden = true;
       done();
@@ -273,9 +278,19 @@ function showDecoyLock() {
       help.hidden = false;
       window.onBio = (ok) => { if (ok) unlock(); };
       window.Droid?.bioAuth();
+      box?.focus();
+    };
+    const submit = async () => {
+      const code = (box?.value || '').trim();
+      if (box) box.value = '';
+      if (!code || !S.lock) return;
+      const bad = await checkPin(code);
+      if (!bad) unlock();
     };
     btn.onclick = scan;
-    help.onclick = scan;
+    help.onclick = (e) => { if (e.target === help) help.hidden = true; };
+    if (send) send.onclick = (e) => { e.stopPropagation(); submit(); };
+    if (box) box.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
   });
 }
 async function setPin() {
