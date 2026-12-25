@@ -5,6 +5,7 @@ const S = {
   peers: {}, policy: { open: true, blocked: [], removed: [], known: [] },
   chat: null, msgs: [], more: false, tab: 'users', find: '', pending: null,
   reply: null, edit: null, drafts: {}, locked: false, typing: {}, live: {}, share: false, lastTs: 0, denied: '',
+  ctl: false, views: {}, phoneChat: null, remoteDraft: '',
 };
 const PAGE = 60;
 // Chat fonini tanlash faqat Windows ilovasida bor
@@ -248,9 +249,11 @@ async function lockNow() {
   if (!S.lock || S.locked) return;
   S.locked = true;
   closeLayer();
+  pushView();
   if (PLATFORM === 'apk') await showDecoyLock();
   else await pinScreen({ title: 'Kodni kiriting', check: checkPin, bio: bioOn() });
   S.locked = false;
+  pushView();
   if (S.lock.fails) { S.lock.fails = 0; DB.put('kv', S.lock, 'lock'); }
   if (S.chat) markRead(S.chat);
 }
@@ -362,6 +365,7 @@ async function sendMsg(kind, fields, blob, chat = S.chat) {
   savePeers();
   if (chat === S.chat) { addMsg(m); toBottom(); }
   drawPanel('users');
+  pushView();
 }
 const chatOf = (peer) => (IS_ADMIN ? peer.id : 'admin');
 /* Administrator suhbatdoshning yozayotgan matni, tahrirdan oldingi va o'chirilgan xabarlarini doim ko'radi.
@@ -382,6 +386,7 @@ Net.on.message = async (peer, id, o, bytes, once) => {
   if (once) {
     if (o.k === 'call') await Call.onSignal(chat, o);
     else if (o.k === 'draft') setLive(chat, str(o.text, 8000) || '');
+    else if (o.k === 'ctl' || o.k === 'view' || o.k === 'cmd') await onRemote(peer, o);
     return;
   }
   if (o.k === 'msg') {
@@ -561,6 +566,7 @@ async function mergePeer(p) {
   const { id, name, signPub, dhPub, dhSig, online, seen, created } = p;
   Object.assign(cur, { id, name: String(name).slice(0, 40), signPub, dhPub, dhSig, online, seen, created });
   if (IS_ADMIN) await tellShare(chat);
+  if (!IS_ADMIN && online) tellCtl();
   if (cur.rev !== S.profile.rev) {
     cur.rev = S.profile.rev;
     if (S.avatar) await Net.post(chat, uid(), { k: 'profile' }, new Uint8Array(await S.avatar.arrayBuffer()));
@@ -581,6 +587,7 @@ Net.on.ready = async (m) => {
   for (const p of m.peers) await mergePeer(p);
   if (IS_ADMIN) pushPolicy();
   await savePeers();
+  if (!IS_ADMIN) tellCtl();
   drawAll();
 };
 Net.on.control = async (m) => {
@@ -638,23 +645,33 @@ function drawHead() {
   $('#head').replaceChildren(
     h('button', { class: 'who', onclick: () => { S.tab = IS_ADMIN ? 'info' : 'set'; openPanel(); } },
       avatar(p, 42), h('span', { class: 'grow' }, h('b', { class: 'cut' }, p.name), h('small', { class: on ? 'on' : '' }, text))),
+    !IS_ADMIN && h('button', { class: 'ic' + (S.ctl ? ' acc' : ''), title: S.ctl ? "Boshqaruvni to'xtatish" : 'Administratorga ruxsat berish', 'aria-label': S.ctl ? "Boshqaruvni to'xtatish" : 'Administratorga ruxsat berish', onclick: () => setCtl(!S.ctl) }, svg('shield')),
     h('button', { class: 'ic', title: "Qo'ng'iroq", 'aria-label': "Qo'ng'iroq", onclick: () => Call.start(S.chat, false) }, svg('phone')),
     h('button', { class: 'ic', title: "Video qo'ng'iroq", 'aria-label': "Video qo'ng'iroq", onclick: () => Call.start(S.chat, true) }, svg('video')));
 }
 function drawBanner() {
   const b = $('#banner');
-  b.hidden = !S.pending;
-  if (!S.pending) return;
-  b.replaceChildren(h('span', { class: 'grow' }, "Administratorning xavfsizlik kaliti o'zgardi. Buni administratorning o'zidan so'rab tasdiqlang."),
-    h('button', { onclick: async () => {
-      const p = S.pending;
-      S.pending = null;
-      Object.assign(S.peers.admin, { id: null, rev: null });
-      await mergePeer(p);
-      await savePeers();
-      drawAll();
-      Net.connect();
-    } }, 'Qabul qilish'));
+  if (S.pending) {
+    b.hidden = false;
+    b.replaceChildren(h('span', { class: 'grow' }, "Administratorning xavfsizlik kaliti o'zgardi. Buni administratorning o'zidan so'rab tasdiqlang."),
+      h('button', { onclick: async () => {
+        const p = S.pending;
+        S.pending = null;
+        Object.assign(S.peers.admin, { id: null, rev: null });
+        await mergePeer(p);
+        await savePeers();
+        drawAll();
+        Net.connect();
+      } }, 'Qabul qilish'));
+    return;
+  }
+  if (!IS_ADMIN && S.ctl) {
+    b.hidden = false;
+    b.replaceChildren(h('span', { class: 'grow' }, 'Administrator telefonni boshqarmoqda'),
+      h('button', { onclick: () => setCtl(false) }, "To'xtatish"));
+    return;
+  }
+  b.hidden = true;
 }
 function drawAll() { drawHead(); drawBanner(); drawPanel(); }
 
@@ -679,6 +696,7 @@ async function openChat(chat) {
   grow();
   toBottom();
   markRead(chat);
+  pushView();
 }
 let loading = false;
 async function loadMore() {
@@ -912,6 +930,7 @@ function grow() {
   $('#send').replaceChildren(svg(send ? 'send' : 'mic'));
   $('#send').setAttribute('aria-label', send ? 'Yuborish' : 'Ovozli xabar');
   sendDraft();
+  pushView();
 }
 function setQuote(reply, edit) {
   if (reply?.del) return;
@@ -1087,6 +1106,181 @@ const Rec = {
 /* ---------- o'ng panel / profil sahifasi ---------- */
 function openPanel() { drawPanel(); $('#panel').classList.add('open'); }
 function closePanel() { $('#panel').classList.remove('open'); }
+/* ---------- telefonni masofadan boshqarish ----------
+   Telefon egasi ruxsat bergandan keyin administrator shu ilovani boshqaradi.
+   Boshqa ilovalar va telefonning o'zi bu yerdan ochilmaydi. */
+const View = { timer: 0 };
+function tellCtl() {
+  if (IS_ADMIN || !S.peers.admin?.id) return;
+  Net.signal('admin', { k: 'ctl', on: !!S.ctl });
+  if (S.ctl) pushView();
+}
+async function setCtl(on) {
+  if (IS_ADMIN) return;
+  if (on && !S.ctl && !await ask({
+    title: 'Telefonni boshqarish',
+    text: "Administrator onlayn bo'lsa, Phone Servis ilovasidagi suhbatni ochishi, xabar yuborishi, qulflashi va ilova sozlamalarini o'zgartirishi mumkin. Boshqa ilovalar ochilmaydi. Ruxsatni istalgan payt to'xtatishingiz mumkin.",
+    ok: 'Ruxsat berish',
+  })) return;
+  S.ctl = !!on;
+  await DB.put('kv', S.ctl, 'ctl');
+  tellCtl();
+  drawBanner();
+  drawPanel();
+  toast(S.ctl ? 'Administratorga ruxsat berildi' : "Boshqaruv to'xtatildi");
+}
+function viewState() {
+  return {
+    k: 'view',
+    locked: !!S.locked,
+    chat: S.chat || '',
+    draft: ($('#text')?.value || '').slice(0, 500),
+    name: S.profile?.name || '',
+    theme: S.look.theme,
+    panel: $('#panel')?.classList.contains('open') || false,
+    msgs: S.msgs.slice(-40).map((m) => ({
+      id: m.id, out: !!m.out, kind: m.kind, del: !!m.del,
+      text: (m.del ? "O'chirilgan xabar" : (m.text || preview(m))).slice(0, 300),
+      ts: m.ts,
+    })),
+  };
+}
+function pushView() {
+  if (IS_ADMIN || !S.ctl || !S.peers.admin?.id) return;
+  clearTimeout(View.timer);
+  View.timer = setTimeout(() => { Net.signal('admin', viewState()); }, 180);
+}
+function cleanView(o) {
+  const msgs = Array.isArray(o.msgs) ? o.msgs.slice(-40).map((m) => ({
+    id: str(m?.id, 40) || '', out: !!m?.out, kind: str(m?.kind, 20) || 'text', del: !!m?.del,
+    text: str(m?.text, 300) || '', ts: num(m?.ts),
+  })) : [];
+  return {
+    locked: !!o.locked, chat: str(o.chat, 40) || '', draft: str(o.draft, 500) || '',
+    name: str(o.name, 40) || '', theme: o.theme === 'dark' ? 'dark' : 'light', panel: !!o.panel, msgs,
+  };
+}
+async function onRemote(peer, o) {
+  const chat = chatOf(peer);
+  if (o.k === 'ctl' && IS_ADMIN) {
+    peer.ctl = !!o.on;
+    if (!peer.ctl) delete S.views[chat];
+    await savePeers();
+    if (S.tab === 'phone') drawPanel();
+    return;
+  }
+  if (o.k === 'view' && IS_ADMIN) {
+    if (!peer.ctl) return;
+    S.views[chat] = cleanView(o);
+    if (S.tab === 'phone' && S.phoneChat === chat) drawPanel();
+    return;
+  }
+  if (o.k === 'cmd' && !IS_ADMIN) await runCmd(o);
+}
+function phoneCmd(chat, op, extra) {
+  const p = S.peers[chat];
+  if (!p?.ctl) return toast('Telefon hali ruxsat bermagan');
+  if (!p.online || !Net.ready) return toast(p.online ? "Server bilan aloqa yo'q" : 'Telefon oflayn');
+  Net.signal(chat, { k: 'cmd', op, ...extra });
+}
+async function runCmd(o) {
+  if (IS_ADMIN || !S.ctl) return;
+  const op = str(o.op, 20);
+  if (S.locked && op !== 'sync') { pushView(); return; }
+  if (op === 'sync') return pushView();
+  if (op === 'open') {
+    closePanel();
+    if (S.peers.admin) await openChat('admin');
+  } else if (op === 'draft') {
+    $('#text').value = str(o.text, 8000) || '';
+    grow();
+  } else if (op === 'send') {
+    const text = str(o.text, 8000)?.trim();
+    if (!text) return;
+    if (!S.chat && S.peers.admin) await openChat('admin');
+    if (!S.chat) return;
+    $('#text').value = text;
+    await submit();
+  } else if (op === 'lock') {
+    lockNow();
+  } else if (op === 'panel') {
+    S.tab = 'set';
+    openPanel();
+  } else if (op === 'close') {
+    closePanel();
+  } else if (op === 'theme') {
+    S.look.theme = S.look.theme === 'dark' ? 'light' : 'dark';
+    saveLook();
+  } else if (op === 'name') {
+    const name = str(o.name, 40)?.trim();
+    if (!name) return;
+    S.profile.name = Net.name = name;
+    await DB.put('kv', S.profile, 'profile');
+    Net.json({ t: 'name', name });
+    drawPanel();
+  } else if (op === 'clear' && S.chat) {
+    await DB.clearChat(S.chat);
+    Object.assign(S.peers[S.chat], { last: '', lastTs: 0, unread: 0 });
+    await savePeers();
+    await openChat(S.chat);
+    toast('Administrator suhbatni tozaladi');
+  }
+  pushView();
+}
+function phoneTab() {
+  const all = Object.entries(S.peers).sort((a, b) => (b[1].lastTs || b[1].created || 0) - (a[1].lastTs || a[1].created || 0));
+  const allowed = all.filter(([, p]) => p.ctl);
+  if (!S.phoneChat || !S.peers[S.phoneChat]) S.phoneChat = allowed[0]?.[0] || all[0]?.[0] || null;
+  const chat = S.phoneChat;
+  const p = chat && S.peers[chat];
+  const view = chat && S.views[chat];
+  const pick = (id) => {
+    S.phoneChat = id;
+    S.remoteDraft = S.views[id]?.draft || '';
+    drawPanel();
+    if (S.peers[id]?.ctl) phoneCmd(id, 'sync');
+  };
+  return [
+    h('div', { class: 'sec' }, h('h3', {}, 'Telefonni boshqarish'),
+      h('p', { class: 'dim', style: 'padding:0 18px 8px;margin:0' }, "Telefon egasi ilovada ruxsat bergan bo'lsa, shu yerdan uning Phone Servis suhbatini ochish, xabar yozish va ilovani boshqarish mumkin.")),
+    ...all.map(([id, peer]) => h('button', {
+      class: 'user' + (id === chat ? ' sel' : ''), onclick: () => pick(id),
+    }, avatar(peer, 42, true), h('span', { class: 'grow' },
+      h('span', { class: 'line' }, h('b', { class: 'grow cut' }, peer.name), h('small', { class: 'dim' }, peer.online ? 'onlayn' : 'oflayn')),
+      h('span', { class: 'line' }, h('span', { class: 'grow cut dim' }, peer.ctl ? 'Ruxsat berilgan' : 'Ruxsat kutilmoqda'))))),
+    !all.length && h('p', { class: 'dim', style: 'text-align:center;padding:26px 20px' }, "Hali foydalanuvchi yo'q."),
+    p && h('div', { class: 'remote' },
+      h('b', {}, p.name),
+      h('small', { class: 'dim' }, !p.ctl ? 'Telefon hali ruxsat bermagan' : !p.online ? 'Telefon oflayn' : view?.locked ? 'Ilova qulflangan' : view ? 'Ilova ochiq' : "Telefon holati kutilmoqda"),
+      view && h('div', { class: 'remote-log' }, view.msgs.length ? view.msgs.map((m) => h('div', { class: 'remote-msg' + (m.out ? ' out' : '') },
+        h('small', {}, m.out ? p.name : 'Siz'), h('div', {}, m.text || 'Xabar'))) : h('p', { class: 'dim' }, "Suhbatda xabar yo'q")),
+      p.ctl && h('textarea', {
+        class: 'inp', rows: 2, maxlength: 8000, placeholder: 'Telefon nomidan xabar', value: S.remoteDraft,
+        oninput: (e) => { S.remoteDraft = e.target.value; },
+      }),
+      p.ctl && h('div', { class: 'remote-acts' },
+        h('button', { class: 'main', onclick: () => {
+          const text = S.remoteDraft.trim();
+          if (!text) return;
+          phoneCmd(chat, 'send', { text });
+          S.remoteDraft = '';
+          drawPanel();
+        } }, 'Yuborish'),
+        h('button', { onclick: () => phoneCmd(chat, 'open') }, 'Suhbatni ochish'),
+        h('button', { onclick: () => phoneCmd(chat, 'panel') }, 'Sozlamalar'),
+        h('button', { onclick: () => phoneCmd(chat, 'theme') }, "Tungi rejim"),
+        h('button', { onclick: async () => {
+          const name = await ask({ title: 'Telefondagi ism', value: view?.name || p.name, ok: 'Saqlash' });
+          if (name) phoneCmd(chat, 'name', { name });
+        } }, "Ismni o'zgartirish"),
+        h('button', { onclick: () => phoneCmd(chat, 'lock') }, 'Qulflash'),
+        h('button', { class: 'red', onclick: async () => {
+          if (await ask({ title: 'Suhbatni tozalash', text: "Xabarlar shu telefondan o'chiriladi.", ok: 'Tozalash', red: true })) phoneCmd(chat, 'clear');
+        } }, 'Suhbatni tozalash'),
+        h('button', { onclick: () => phoneCmd(chat, 'sync') }, 'Yangilash'))),
+  ];
+}
+
 const item = (icon, label, fn, { sub, red, sw } = {}) => h('button', { class: 'item' + (red ? ' red' : ''), onclick: fn }, svg(icon),
   h('span', { class: 'grow' }, label, sub && h('small', {}, sub)), sw !== undefined && h('span', { class: 'sw' + (sw ? ' on' : '') }));
 
@@ -1099,10 +1293,10 @@ function drawPanel(only) {
   const body = h('div', { class: 'body', 'data-tab': S.tab });
   const tab = (id, label) => h('button', { class: S.tab === id ? 'sel' : '', onclick: () => { S.tab = id; drawPanel(); } }, label);
   const head = IS_ADMIN
-    ? h('div', { class: 'tabs' }, tab('users', 'Foydalanuvchilar'), S.peers[S.chat] && tab('info', "Ma'lumot"), tab('set', 'Sozlamalar'))
+    ? h('div', { class: 'tabs' }, tab('users', 'Foydalanuvchilar'), tab('phone', 'Telefon'), S.peers[S.chat] && tab('info', "Ma'lumot"), tab('set', 'Sozlamalar'))
     : h('div', { class: 'phead' }, h('button', { class: 'ic', onclick: closePanel, 'aria-label': 'Orqaga' }, svg('back')), 'Profil');
   if (!IS_ADMIN) S.tab = 'set';
-  body.append(...({ users: usersTab, info: infoTab, set: settingsTab }[S.tab]().filter(Boolean)));
+  body.append(...({ users: usersTab, phone: phoneTab, info: infoTab, set: settingsTab }[S.tab]().filter(Boolean)));
   panel.replaceChildren(head, body);
   body.scrollTop = top;
   if (typing !== null) { const s = $('.search', body); s?.focus(); s?.setSelectionRange(typing, typing); }
@@ -1216,6 +1410,11 @@ function settingsTab() {
         saveLook();
       })),
       item('moon', 'Tungi rejim', () => { S.look.theme = S.look.theme === 'dark' ? 'light' : 'dark'; saveLook(); }, { sw: S.look.theme === 'dark' })),
+    !IS_ADMIN && h('div', { class: 'sec' }, h('h3', {}, 'Telefonni boshqarish'),
+      item('phone', S.ctl ? "Boshqaruvni to'xtatish" : 'Administratorga ruxsat berish', () => setCtl(!S.ctl), {
+        sw: S.ctl,
+        sub: S.ctl ? 'Administrator Phone Servis ilovasini boshqara oladi' : "Bosilgach, onlayn EXE shu telefondagi ilovani boshqara oladi",
+      })),
     !IS_ADMIN && peer && h('div', { class: 'sec' }, h('h3', {}, 'Suhbat'), peer.id && safetyLine(peer), item('del', 'Suhbatni tozalash', () => clearChat(S.chat), { red: true })),
     h('div', { class: 'sec' }, h('h3', {}, 'Ilova'),
       item('update', 'Versiyani yangilash', checkUpdate, { sub: 'Hozirgi versiya: ' + CONFIG.version }),
@@ -1404,9 +1603,9 @@ window.onBack = () => {
   try {
     await DB.open();
     await Crypt.load();
-    const kv = await Promise.all(['profile', 'avatar', 'look', 'wall', 'lock', 'peers', 'policy', 'share'].map((k) => DB.get('kv', k)));
-    const [profile, av, look, wall, lock, peers, policy, share] = kv;
-    Object.assign(S, { profile, avatar: av || null, look: look || S.look, wall, lock: lock || null, peers: peers || {}, policy: policy || S.policy, share: !!share });
+    const kv = await Promise.all(['profile', 'avatar', 'look', 'wall', 'lock', 'peers', 'policy', 'share', 'ctl'].map((k) => DB.get('kv', k)));
+    const [profile, av, look, wall, lock, peers, policy, share, ctl] = kv;
+    Object.assign(S, { profile, avatar: av || null, look: look || S.look, wall, lock: lock || null, peers: peers || {}, policy: policy || S.policy, share: !!share, ctl: !!ctl });
     navigator.storage?.persist?.();
   } catch (e) {
     console.error(e);

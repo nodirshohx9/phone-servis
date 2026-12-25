@@ -106,6 +106,15 @@ svg{width:24px;height:24px;fill:currentColor;display:block;flex:none}
 .walls .sel{outline:3px solid var(--acc);outline-offset:2px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}.grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block;cursor:pointer}
 .phead{display:flex;align-items:center;gap:8px;padding:6px 8px;min-height:58px;font-size:19px;font-weight:600;border-bottom:1px solid var(--line)}
+.remote{margin:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.remote-log{max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--bg2);border-radius:10px}
+.remote-msg{align-self:flex-start;max-width:92%;background:var(--in);border-radius:10px;padding:6px 9px}
+.remote-msg.out{align-self:flex-end;background:var(--out)}
+.remote-msg small{display:block;color:var(--dim);font-size:12px}
+.remote-acts{display:flex;flex-wrap:wrap;gap:6px}
+.remote-acts button{padding:8px 10px;border-radius:8px;background:var(--bg2);font-weight:600}
+.remote-acts .main{width:auto;padding:8px 12px;background:var(--acc);color:#fff}
+.remote-acts .red{color:var(--red)}
 
 #layer:not(:empty){position:fixed;inset:0;z-index:40}
 .shade{position:absolute;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px}

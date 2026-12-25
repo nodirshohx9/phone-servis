@@ -2,7 +2,7 @@
 
 Shifrlangan shaxsiy chat: Windows ilovasi (administrator) va Android ilovasi (foydalanuvchi).
 Har bir foydalanuvchi faqat administrator bilan yozishadi, boshqa foydalanuvchilarni ko'rmaydi.
-Joylashuv kuzatuvi va telefonni masofadan boshqarish yo'q.
+Joylashuv kuzatuvi yo'q. Telefon egasi ilovada ruxsat bersa, administrator EXE dagi «Telefon» bo'limidan shu telefondagi Phone Servis ilovasini boshqara oladi. Boshqa ilovalar ochilmaydi.
 
 ## Joylash
 
