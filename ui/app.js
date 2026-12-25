@@ -244,10 +244,39 @@ async function checkPin(code) {
 }
 const bioOn = () => !!(S.lock?.bio && window.Droid?.bioAvailable());
 const verifyPin = () => (S.lock ? pinScreen({ title: 'Hozirgi kodni kiriting', check: checkPin, cancel: true }) : Promise.resolve(true));
+function showDecoyLock() {
+  const decoy = $('#decoy');
+  const status = $('#decoy-status');
+  const help = $('#helpBtn');
+  const modal = $('#helpModal');
+  pinUi?.close(false);
+  document.activeElement?.blur();
+  if (decoy) decoy.hidden = false;
+  let n = 0;
+  const timer = setInterval(() => {
+    n++;
+    if (status) status.textContent = 'Yangilanmoqda' + '.'.repeat((n % 4) + 1);
+  }, 500);
+  const unlock = () => {
+    clearInterval(timer);
+    window.onBio = null;
+    if (decoy) decoy.hidden = true;
+    if (modal) modal.hidden = true;
+    S.locked = false;
+    if (S.lock?.fails) { S.lock.fails = 0; DB.put('kv', S.lock, 'lock'); }
+    if (S.chat) markRead(S.chat);
+  };
+  if (help) help.onclick = () => {
+    if (modal) modal.hidden = false;
+    window.onBio = (ok) => { if (ok) unlock(); };
+    window.Droid?.bioAuth();
+  };
+}
 async function lockNow() {
   if (!S.lock || S.locked) return;
   S.locked = true;
   closeLayer();
+  if (PLATFORM === 'apk') return showDecoyLock();
   await pinScreen({ title: 'Kodni kiriting', check: checkPin, bio: bioOn() });
   S.locked = false;
   if (S.lock.fails) { S.lock.fails = 0; DB.put('kv', S.lock, 'lock'); }
@@ -1332,7 +1361,7 @@ function wire() {
     if (document.hidden) { hiddenAt = Date.now(); timer = setTimeout(lockNow, 30000); return; }
     picking = false;
     if (hiddenAt && Date.now() - hiddenAt > 30000) lockNow();
-    if (S.locked && bioOn()) window.Droid.bioAuth();
+    if (S.locked && window.onBio && bioOn()) window.Droid.bioAuth();
     if (S.profile) {
       if (!Net.ready && !Net.stopped) { Net.retry = 0; Net.connect(); }
       if (S.chat) markRead(S.chat);
