@@ -62,6 +62,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { merge-multiple: true }
-      - run: gh release create "v$APP_VERSION" PhoneServis.exe PhoneServis.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Phone Servis $APP_VERSION" --notes "Phone Servis ilovasining yangi versiyasi"
+      # Ilovalar yangi versiyani shu fayldan biladi
+      - run: |
+          printf '{"version":"%s","exe":"%s"}\n' "$APP_VERSION" "$(sha256sum PhoneServis.exe | cut -d' ' -f1)" > version.json
+      - run: gh release create "v$APP_VERSION" PhoneServis.exe PhoneServis.apk version.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Phone Servis $APP_VERSION" --notes "Phone Servis ilovasining yangi versiyasi"
         env:
           GH_TOKEN: ${{ github.token }}

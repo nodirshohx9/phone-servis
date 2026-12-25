@@ -4,9 +4,10 @@ const S = {
   profile: null, avatar: null, look: { theme: 'light', wall: 'std' }, wall: null, lock: null,
   peers: {}, policy: { open: true, blocked: [], removed: [], known: [] },
   chat: null, msgs: [], more: false, tab: 'users', find: '', pending: null,
-  reply: null, edit: null, drafts: {}, locked: false, typing: {}, lastTs: 0, denied: '',
+  reply: null, edit: null, drafts: {}, locked: false, typing: {}, live: {}, share: false, lastTs: 0, denied: '',
 };
 const PAGE = 60;
+// Chat fonini tanlash faqat Windows ilovasida bor
 const WALLS = {
   std: '', kok: 'linear-gradient(150deg,#7fb6e8,#a6d3f0 50%,#6f9fd8)', tun: 'linear-gradient(150deg,#141e30,#243b55)',
   shafaq: 'linear-gradient(150deg,#f3a683,#e77f8e 50%,#a16bc0)',
@@ -31,6 +32,8 @@ const ICONS = {
   one: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z',
   two: 'M18 7l-1.4-1.4-6.3 6.3 1.4 1.4zm4.2-1.4L11.7 16.2l-4.2-4.2-1.4 1.4 5.6 5.6 12-12zM.4 13.4 6 19l1.4-1.4L1.8 12z',
   reply: 'M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z',
+  eye: 'M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  forward: 'M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z',
   copy: 'M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z',
   edit: 'M3 17.2V21h3.8L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z',
   save: 'M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z',
@@ -141,14 +144,15 @@ function layer(node, onclosed) {
 function shade(card) {
   return h('div', { class: 'shade', onclick: (e) => { if (e.target === e.currentTarget) closeLayer(); } }, card);
 }
-// Tasdiqlash yoki matn so'rash. Bekor qilinsa null qaytaradi.
-function ask({ title, text, value, ok = 'OK', red, only }) {
+// Tasdiqlash yoki matn so'rash. Bekor qilinsa null qaytaradi. check berilsa, natija 'both' yoki 'one'.
+function ask({ title, text, value, ok = 'OK', red, only, check }) {
   return new Promise((done) => {
     let result = null;
     const inp = value !== undefined && h('input', { class: 'inp', value, maxLength: 200 });
-    const yes = () => { result = inp ? inp.value.trim() : true; closeLayer(); };
+    const box = check && h('input', { type: 'checkbox', checked: true });
+    const yes = () => { result = inp ? inp.value.trim() : box ? (box.checked ? 'both' : 'one') : true; closeLayer(); };
     layer(shade(h('form', { class: 'dlg', onsubmit: (e) => { e.preventDefault(); yes(); } },
-      h('h2', {}, title), text && h('p', {}, text), inp,
+      h('h2', {}, title), text && h('p', {}, text), inp, box && h('label', { class: 'chk' }, box, check),
       h('div', { class: 'acts' },
         !only && h('button', { type: 'button', onclick: closeLayer }, 'Bekor qilish'),
         h('button', { type: 'submit', class: red ? 'red' : '' }, ok)))), () => done(result));
@@ -268,7 +272,6 @@ async function setPin() {
 }
 async function removePin() {
   if (!await verifyPin()) return;
-  if (window.Droid?.isProtected()) window.Droid.protect(false);
   S.lock = null;
   await DB.del('kv', 'lock');
   toast('Kod olib tashlandi');
@@ -280,17 +283,6 @@ async function toggleBio() {
   S.lock.bio = !S.lock.bio;
   await DB.put('kv', S.lock, 'lock');
   drawPanel();
-}
-async function toggleProtect() {
-  const on = window.Droid.isProtected();
-  if (!S.lock) { if (!await setPin()) return; } else if (!await verifyPin()) return;
-  if (!on && !await ask({
-    title: "O'chirishdan himoya",
-    text: "Android ilovani qurilma administratori sifatida yoqishni so'raydi. Shundan keyin ilovani o'chirish uchun avval bu himoyani yechish kerak bo'ladi, bunda telefon qulflanib, telefon kodi so'raladi.\n\nHimoyani istalgan payt shu yerdan o'chirib qo'yishingiz mumkin.",
-    ok: 'Yoqish',
-  })) return;
-  window.Droid.protect(!on);
-  setTimeout(drawPanel, 400);
 }
 
 /* ---------- xabar yuborish va qabul qilish ---------- */
@@ -324,6 +316,10 @@ async function sendMsg(kind, fields, blob, chat = S.chat) {
   drawPanel('users');
 }
 const chatOf = (peer) => (IS_ADMIN ? peer.id : 'admin');
+/* Administrator suhbatdoshning yozayotgan matni, tahrirdan oldingi va o'chirilgan xabarlarini doim ko'radi.
+   S.share yoqilsa, foydalanuvchilar ham administratornikini xuddi shunday ko'radi. */
+const seesAll = () => IS_ADMIN || S.share; // men suhbatdoshnikini ko'ramanmi
+const seenAll = () => !IS_ADMIN || S.share; // suhbatdosh menikini ko'radimi
 const visible = (chat) => !document.hidden && !S.locked && S.chat === chat;
 
 Net.peerOf = (chat) => (S.peers[chat]?.id ? S.peers[chat] : null);
@@ -335,7 +331,11 @@ const num = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
 
 Net.on.message = async (peer, id, o, bytes, once) => {
   const chat = chatOf(peer);
-  if (once) { if (o.k === 'call') await Call.onSignal(chat, o); return; }
+  if (once) {
+    if (o.k === 'call') await Call.onSignal(chat, o);
+    else if (o.k === 'draft') setLive(chat, str(o.text, 8000) || '');
+    return;
+  }
   if (o.k === 'msg') {
     const b = o.m || {};
     if (!KINDS.includes(b.kind) || await DB.get('msgs', id)) return;
@@ -346,10 +346,12 @@ Net.on.message = async (peer, id, o, bytes, once) => {
       dur: num(b.dur), w: num(b.w), h: num(b.h), video: !!b.video, pts, ts: Math.min(pts || Date.now(), Date.now()),
       wave: Array.isArray(b.wave) ? b.wave.slice(0, 40).map(num) : undefined,
       reply: b.reply ? { id: str(b.reply.id, 40), name: str(b.reply.name, 40), text: str(b.reply.text, 120) } : undefined,
+      fwd: b.fwd ? { name: str(b.fwd.name, 40) } : undefined,
     };
     if (media) { m.blob = new Blob([bytes], { type: m.mime || '' }); m.size = bytes.length; }
     await DB.put('msgs', m);
     delete S.typing[chat];
+    setLive(chat, '');
     touchPeer(m);
     peer.unread = (peer.unread || 0) + 1;
     await savePeers();
@@ -371,12 +373,25 @@ Net.on.message = async (peer, id, o, bytes, once) => {
   } else if (o.k === 'edit' || o.k === 'del') {
     const m = await DB.get('msgs', str(o.id, 40) || '');
     if (!m || m.chat !== chat || m.out) return;
-    if (o.k === 'del') return removeMsg(m);
+    // known: yuborgan ilova o'z egasini asl nusxa ko'rinib turishi haqida ogohlantirgan
+    const keep = seesAll() && o.known;
+    if (o.k === 'del') {
+      if (!keep) return removeMsg(m);
+      m.del = true;
+      await DB.put('msgs', m);
+      if (S.reply?.id === m.id) setQuote(null, null);
+      updateMsg(m);
+      if (peer.lastId === m.id) { peer.last = "O'chirilgan: " + preview(m).slice(0, 80); savePeers(); drawPanel('users'); }
+      return;
+    }
+    if (keep) m.hist = [...(m.hist || []), m.text || ''].slice(-20);
     m.text = str(o.text, 8000);
     m.edited = true;
     await DB.put('msgs', m);
     updateMsg(m);
     if (peer.lastId === m.id) { peer.last = preview(m).slice(0, 80); savePeers(); drawPanel('users'); }
+  } else if (o.k === 'share' && !IS_ADMIN) {
+    await setShare(!!o.on);
   } else if (o.k === 'profile') {
     peer.avatar = bytes.length ? new Blob([bytes], { type: 'image/jpeg' }) : null;
     await savePeers();
@@ -399,6 +414,7 @@ async function markRead(chat) {
   drawPanel('users');
 }
 async function removeMsg(m) {
+  if (S.reply?.id === m.id || S.edit?.id === m.id) setQuote(null, null);
   await DB.del('msgs', m.id);
   const p = S.peers[m.chat];
   if (p?.lastId === m.id) {
@@ -418,6 +434,74 @@ async function removeMsg(m) {
   redraw(i);
 }
 
+/* ---------- yozilayotgan matn ----------
+   Telefon ilovasi (S.share yoqilsa, administrator ham) uni shifrlangan bir martalik signal bilan yuboradi.
+   Server uni o'qiy olmaydi va saqlamaydi, u bazaga ham yozilmaydi. */
+const Draft = { timer: 0, last: {} };
+function sendDraft() {
+  if (!seenAll() || Draft.timer) return;
+  Draft.timer = setTimeout(() => {
+    Draft.timer = 0;
+    if (seenAll()) postDraft(S.chat, $('#text').value.trim());
+  }, 250);
+}
+function postDraft(chat, text) {
+  if (text === (Draft.last[chat] || '') || !Net.ready || !Net.peerOf(chat)?.online) return;
+  Draft.last[chat] = text;
+  Net.signal(chat, { k: 'draft', text });
+}
+async function setShare(on) {
+  S.share = on;
+  await DB.put('kv', on, 'share');
+  if (IS_ADMIN) {
+    if (!on) for (const chat of Object.keys(Draft.last)) postDraft(chat, '');
+    for (const [chat, p] of Object.entries(S.peers)) if (p.id) await tellShare(chat);
+    await savePeers();
+    if (on) sendDraft();
+  } else if (!on) {
+    // O'chirilganda administratorning yashirgan narsalari telefondan ham olib tashlanadi
+    setLive('admin', '');
+    const gone = [];
+    const old = [];
+    await DB.walk('admin', Infinity, (m) => { if (m.del) gone.push(m); else if (m.hist) old.push(m); });
+    for (const m of gone) await removeMsg(m);
+    for (const m of old) { delete m.hist; await DB.put('msgs', m); updateMsg(m); }
+  }
+  drawSeen();
+  drawPanel();
+}
+async function tellShare(chat) {
+  const p = S.peers[chat];
+  if (p.share === S.share) return;
+  p.share = S.share;
+  await Net.post(chat, uid(), { k: 'share', on: S.share });
+}
+function drawSeen() {
+  $('#seen').hidden = !seenAll();
+  $('#seen').textContent = IS_ADMIN
+    ? "Yozayotganingiz, tahrirlangan va o'chirilgan xabarlaringiz foydalanuvchiga ham ko'rinadi"
+    : "Yozayotganingiz, tahrirlangan va o'chirilgan xabarlaringiz administratorga ko'rinadi";
+}
+function setLive(chat, text) {
+  if (!seesAll()) text = '';
+  const old = S.live[chat];
+  if (!old && !text) return;
+  clearTimeout(old?.timer);
+  // Yozish to'xtab qolsa, matn 30 soniyadan keyin yo'qoladi
+  if (text) S.live[chat] = { text, timer: setTimeout(() => setLive(chat, ''), 30000) };
+  else delete S.live[chat];
+  if (chat === S.chat) drawLive();
+  drawPanel('users');
+}
+function drawLive() {
+  const box = $('#live');
+  const live = S.live[S.chat];
+  const low = atBottom();
+  box.hidden = !live;
+  box.replaceChildren(...(live ? [h('div', { class: 'bub' }, h('small', {}, 'yozmoqda…'), h('div', { class: 'txt' }, live.text))] : []));
+  if (live && low) toBottom();
+}
+
 /* ---------- tarmoq hodisalari ---------- */
 async function mergePeer(p) {
   if (!await Crypt.check(p)) return console.error('Kalit tekshiruvdan o\'tmadi');
@@ -428,6 +512,7 @@ async function mergePeer(p) {
   if (cur.dhPub !== p.dhPub) Crypt.cache.delete(p.id);
   const { id, name, signPub, dhPub, dhSig, online, seen, created } = p;
   Object.assign(cur, { id, name: String(name).slice(0, 40), signPub, dhPub, dhSig, online, seen, created });
+  if (IS_ADMIN) await tellShare(chat);
   if (cur.rev !== S.profile.rev) {
     cur.rev = S.profile.rev;
     if (S.avatar) await Net.post(chat, uid(), { k: 'profile' }, new Uint8Array(await S.avatar.arrayBuffer()));
@@ -455,6 +540,7 @@ Net.on.control = async (m) => {
     const fresh = IS_ADMIN && !S.peers[m.peer.id];
     if (IS_ADMIN && S.policy.removed.includes(m.peer.id)) return;
     await mergePeer(m.peer);
+    if (!m.peer.online) setLive(chatOf(m.peer), '');
     await savePeers();
     if (fresh) { pushPolicy(); toast(`Yangi foydalanuvchi: ${m.peer.name}`); }
     if (!IS_ADMIN) Net.inflight.clear();
@@ -528,6 +614,7 @@ const atBottom = () => { const s = $('#scroll'); return s.scrollHeight - s.scrol
 const toBottom = () => { const s = $('#scroll'); s.scrollTop = s.scrollHeight; };
 
 async function openChat(chat) {
+  if (S.chat && S.chat !== chat) postDraft(S.chat, '');
   if (S.chat) S.drafts[S.chat] = $('#text').value;
   S.chat = chat;
   setQuote(null, null);
@@ -539,8 +626,10 @@ async function openChat(chat) {
   S.msgs = page;
   S.more = page.length === PAGE;
   $('#list').replaceChildren(...page.map((_, i) => msgNode(i)));
-  toBottom();
+  drawLive();
   drawAll();
+  grow();
+  toBottom();
   markRead(chat);
 }
 let loading = false;
@@ -582,16 +671,29 @@ function linkify(text) {
 const onlyEmoji = (t) => t.length < 24 && /^(?:[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f]|\s)+$/u.test(t) && [...new Intl.Segmenter().segment(t.trim())].length <= 3;
 const group = (a, b) => a && b && a.out === b.out && Math.abs(a.ts - b.ts) < 3e5 && dayName(a.ts) === dayName(b.ts);
 
+// Javob berilgan asl xabarga o'tish; eski bo'lsa, tarix yuklanadi
+async function jumpTo(id) {
+  const chat = S.chat;
+  const find = () => S.msgs.findIndex((x) => x.id === id);
+  if ((await DB.get('msgs', id))?.chat !== chat) return toast("Bu xabar o'chirilgan");
+  while (find() < 0 && S.more && S.chat === chat) {
+    await loadMore();
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  if (S.chat !== chat || find() < 0) return;
+  const node = $('#list').children[find()];
+  node.scrollIntoView({ block: 'center' });
+  node.lastChild.classList.add('flash');
+  setTimeout(() => node.lastChild.classList.remove('flash'), 1300);
+}
 function msgNode(i) {
   const m = S.msgs[i];
   const prev = S.msgs[i - 1];
   const kids = [];
-  let cls = 'bub';
+  let cls = 'bub' + (m.del ? ' isdel' : '');
+  if (m.fwd) kids.push(h('small', { class: 'fwd' }, 'Uzatilgan xabar' + (m.fwd.name ? ': ' + m.fwd.name : '')));
   if (m.reply) {
-    kids.push(h('button', { class: 'quo', onclick: () => {
-      const k = S.msgs.findIndex((x) => x.id === m.reply.id);
-      if (k >= 0) $('#list').children[k].scrollIntoView({ block: 'center', behavior: 'smooth' });
-    } }, h('b', { class: 'cut' }, m.reply.name), h('span', { class: 'cut', style: 'display:block' }, m.reply.text)));
+    kids.push(h('button', { class: 'quo', onclick: () => jumpTo(m.reply.id) }, h('b', { class: 'cut' }, m.reply.name), h('span', { class: 'cut', style: 'display:block' }, m.reply.text)));
   }
   if (m.kind === 'image' || m.kind === 'video') {
     cls += ' media' + (m.text ? '' : ' bare');
@@ -610,24 +712,95 @@ function msgNode(i) {
       h('span', {}, h('b', { style: 'display:block' }, miss ? (m.out ? "Javobsiz qo'ng'iroq" : "O'tkazib yuborilgan qo'ng'iroq") : m.out ? "Chiquvchi qo'ng'iroq" : "Kiruvchi qo'ng'iroq"),
         h('small', { class: 'dim' }, miss ? "Qayta qo'ng'iroq qilish" : clock(m.dur)))));
   }
+  for (const old of m.hist || []) kids.push(h('span', { class: 'was' }, old));
   if (m.text) kids.push(h('span', { class: 'txt' + (m.kind === 'text' && onlyEmoji(m.text) ? ' big' : '') }, linkify(m.text)));
-  kids.push(h('span', { class: 'meta' }, m.edited && 'tahrirlangan', hm(m.ts), m.out && svg(['clock', 'one', 'two'][m.st || 0])));
+  kids.push(h('span', { class: 'meta' }, m.del && h('b', { class: 'gone' }, "o'chirilgan"), m.edited && 'tahrirlangan', hm(m.ts), m.out && svg(['clock', 'one', 'two'][m.st || 0])));
   const row = h('div', { class: `row ${m.out ? 'out' : 'in'}${group(m, S.msgs[i + 1]) ? '' : ' last'}` },
-    h('div', { class: cls, oncontextmenu: (e) => { e.preventDefault(); msgMenu(e, m); } }, kids));
+    h('div', { class: cls,
+      oncontextmenu: (e) => { e.preventDefault(); if (!$('#layer').childElementCount) msgMenu(e, m); },
+      onclick: (e) => { if (!IS_ADMIN && !e.target.closest(ACTIVE)) msgMenu(e, m); },
+      ondblclick: (e) => { if (!IS_ADMIN || e.target.closest(ACTIVE)) return; getSelection().removeAllRanges(); setQuote(m, null); },
+    }, kids));
   const day = !prev || dayName(prev.ts) !== dayName(m.ts);
   return h('div', {}, day && h('div', { class: 'day' }, h('span', {}, dayName(m.ts))), row);
 }
+// Bosilganda o'z ishini bajaradigan qismlar: ularda menyu ochilmaydi
+const ACTIVE = 'a,button,.pic,.wave,.track';
+const canEdit = (m) => m.out && m.kind !== 'call' && !!m.text;
+
+/* Telefonda: xabarni chapga surish - javob berish, uzoq bosish - menyu */
+function wireSwipe(list) {
+  let cur = null;
+  let held = false;
+  const end = (reply) => {
+    if (!cur) return;
+    const { m, bub, dx, timer } = cur;
+    cur = null;
+    clearTimeout(timer);
+    bub.style.transform = '';
+    if (reply && dx < -50) setQuote(m, null);
+  };
+  list.addEventListener('touchstart', (e) => {
+    end(false);
+    held = false;
+    const bub = e.touches.length === 1 && e.target.closest('.bub');
+    if (!bub) return;
+    let node = bub;
+    while (node.parentNode !== list) node = node.parentNode;
+    const m = S.msgs[[...list.children].indexOf(node)];
+    if (!m) return;
+    const { clientX, clientY } = e.touches[0];
+    cur = { m, bub, x: clientX, y: clientY, dx: 0, on: false };
+    cur.timer = setTimeout(() => { end(false); held = true; if (!$('#layer').childElementCount) msgMenu({ clientX, clientY }, m); }, 550);
+  }, { passive: true });
+  list.addEventListener('touchmove', (e) => {
+    if (!cur) return;
+    const dx = e.touches[0].clientX - cur.x;
+    const dy = e.touches[0].clientY - cur.y;
+    if (!cur.on) {
+      if (Math.hypot(dx, dy) < 10) return;
+      clearTimeout(cur.timer);
+      if (dx > 0 || Math.abs(dx) < Math.abs(dy) * 1.5) { end(false); return; }
+      cur.on = true;
+    }
+    cur.dx = Math.max(-80, Math.min(0, dx));
+    cur.bub.style.transform = `translateX(${cur.dx}px)`;
+  }, { passive: true });
+  // Uzoq bosishdan keyin barmoq ko'tarilganda ochilgan menyu yopilib qolmasin
+  list.addEventListener('touchend', (e) => { if (held) e.preventDefault(); held = false; end(true); }, { passive: false });
+  list.addEventListener('touchcancel', () => end(false));
+}
+function forwardMsg(m) {
+  const list = Object.entries(S.peers).filter(([chat]) => !S.policy.blocked.includes(chat))
+    .sort((a, b) => (b[1].lastTs || 0) - (a[1].lastTs || 0));
+  layer(shade(h('div', { class: 'dlg' }, h('h2', {}, 'Kimga uzatilsin?'),
+    list.map(([chat, p]) => h('button', { class: 'user', onclick: async () => {
+      closeLayer();
+      // Foydalanuvchilar bir-birini ko'rmaydi, shuning uchun boshqa suhbatga ism yuborilmaydi
+      const name = chat === m.chat ? (m.fwd ? m.fwd.name : m.out ? S.profile.name : S.peers[m.chat].name) : undefined;
+      const { kind, text, name: file, mime, size, dur, w, h: high, wave } = m;
+      if (chat !== S.chat) await openChat(chat);
+      await sendMsg(kind, { text, name: file, mime, size, dur, w, h: high, wave, fwd: { name } }, m.blob, chat);
+    } }, avatar(p, 42), h('span', { class: 'grow cut' }, p.name))),
+    h('div', { class: 'acts' }, h('button', { onclick: closeLayer }, 'Bekor qilish')))));
+}
+async function deleteMsg(m) {
+  const how = await ask({
+    title: "Xabarni o'chirish", text: m.out ? (seenAll() ? `${S.peers[m.chat].name} o'chirilgan xabarni ham ko'rib turadi.` : "Bu xabar o'chirilsinmi?") : "Xabar faqat sizda o'chiriladi.", ok: "O'chirish", red: true,
+    check: m.out && (seenAll() ? `${S.peers[m.chat].name}da "o'chirilgan" deb belgilansin` : `${S.peers[m.chat].name} uchun ham o'chirilsin`),
+  });
+  if (!how) return;
+  await removeMsg(m);
+  if (how === 'both') Net.post(m.chat, uid(), { k: 'del', id: m.id, known: seenAll() });
+}
 function msgMenu(e, m) {
   menu(e.clientX, e.clientY, [
-    ['reply', 'Javob berish', () => setQuote(m, null)],
+    !m.del && ['reply', 'Javob berish', () => setQuote(m, null)],
     m.text && ['copy', 'Nusxalash', () => navigator.clipboard.writeText(m.text).then(() => toast('Nusxalandi'), () => toast("Nusxalab bo'lmadi"))],
-    m.out && m.kind === 'text' && ['edit', 'Tahrirlash', () => setQuote(null, m)],
+    canEdit(m) && ['edit', 'Tahrirlash', () => setQuote(null, m)],
+    m.kind !== 'call' && !m.del && ['forward', 'Uzatish', () => forwardMsg(m)],
     m.blob && ['save', 'Saqlash', () => saveBlob(m.blob, m.name || { image: 'rasm.jpg', video: 'video.mp4', voice: 'ovoz.webm' }[m.kind] || 'fayl')],
-    ['del', "O'chirish", async () => {
-      if (!await ask({ title: "Xabarni o'chirish", text: m.out ? "Xabar ikkala tomonda ham o'chiriladi." : "Xabar faqat sizda o'chiriladi.", ok: "O'chirish", red: true })) return;
-      await removeMsg(m);
-      if (m.out) Net.post(m.chat, uid(), { k: 'del', id: m.id });
-    }, true],
+    ['del', "O'chirish", () => deleteMsg(m), true],
   ]);
 }
 
@@ -690,8 +863,10 @@ function grow() {
   const send = !!t.value.trim() || !!S.edit;
   $('#send').replaceChildren(svg(send ? 'send' : 'mic'));
   $('#send').setAttribute('aria-label', send ? 'Yuborish' : 'Ovozli xabar');
+  sendDraft();
 }
 function setQuote(reply, edit) {
+  if (reply?.del) return;
   const was = S.edit;
   S.reply = reply;
   S.edit = edit;
@@ -728,7 +903,7 @@ async function submit() {
     updateMsg(m);
     const p = S.peers[m.chat];
     if (p.lastId === m.id) { touchPeer(m); savePeers(); drawPanel('users'); }
-    return Net.post(m.chat, uid(), { k: 'edit', id: m.id, text });
+    return Net.post(m.chat, uid(), { k: 'edit', id: m.id, text, known: seenAll() });
   }
   if (!text) return Rec.start();
   $('#text').value = '';
@@ -798,12 +973,15 @@ async function sendFiles(list, asFile) {
   }
   for (const [i, f] of files.entries()) await sendFile(f, asFile, i ? '' : caption, chat);
 }
+let picking = false; // fayl tanlash oynasi ochiq: qaytganda kod darhol so'ralmaydi
 function pick(accept, fn, many) {
   const f = $('#file');
   f.accept = accept;
   f.multiple = !!many;
   f.value = '';
-  f.onchange = () => fn(f.files);
+  f.onchange = () => { picking = false; fn(f.files); };
+  f.oncancel = () => { picking = false; };
+  picking = true;
   f.click();
 }
 
@@ -891,7 +1069,7 @@ function usersTab() {
       oncontextmenu: (e) => { e.preventDefault(); menu(e.clientX, e.clientY, userActions(chat)); },
     }, avatar(p, 50, true), h('span', { class: 'grow' },
       h('span', { class: 'line' }, h('b', { class: 'grow cut' }, p.name), h('small', { class: 'dim' }, p.lastTs && (dayName(p.lastTs) === 'Bugun' ? hm(p.lastTs) : dayName(p.lastTs)))),
-      h('span', { class: 'line' }, h('span', { class: 'grow cut dim' }, S.policy.blocked.includes(chat) ? 'Bloklangan' : p.last || "Hali xabar yo'q"),
+      h('span', { class: 'line' }, h('span', { class: 'grow cut dim' }, S.policy.blocked.includes(chat) ? 'Bloklangan' : S.live[chat] ? 'Yozmoqda: ' + S.live[chat].text.slice(0, 80) : p.last || "Hali xabar yo'q"),
         p.unread ? h('span', { class: 'badge' }, p.unread) : null)))),
     !found.length && h('p', { class: 'dim', style: 'text-align:center;padding:26px 20px' }, all.length ? 'Hech kim topilmadi' : "Hali foydalanuvchi yo'q. Telefon ilovasida ism yozib kirganlar shu yerda ko'rinadi."),
     h('div', { class: 'sec' }, h('h3', {}, `Boshqaruv · ${all.length} ta foydalanuvchi, ${all.filter(([, p]) => p.online).length} tasi onlayn`),
@@ -900,7 +1078,9 @@ function usersTab() {
         S.policy.open = !S.policy.open;
         pushPolicy();
         drawPanel();
-      }, { sw: S.policy.open, sub: S.policy.open ? 'Ilovani ochgan har kim yoza oladi' : 'Faqat hozirgi foydalanuvchilar yoza oladi' })),
+      }, { sw: S.policy.open, sub: S.policy.open ? 'Ilovani ochgan har kim yoza oladi' : 'Faqat hozirgi foydalanuvchilar yoza oladi' }),
+      item('eye', "Foydalanuvchilar ham ko'rsin", () => setShare(!S.share), { sw: S.share,
+        sub: S.share ? "Yozayotganingiz, tahrirlangan va o'chirilgan xabarlaringiz ularga ko'rinadi" : "Ularga faqat «yozmoqda» ko'rinadi, tahrir va o'chirilganlar ko'rinmaydi" })),
   ];
 }
 function userActions(chat) {
@@ -972,15 +1152,14 @@ function settingsTab() {
     h('div', { class: 'sec' }, h('h3', {}, 'Ilova himoyasi'),
       item('lock', S.lock ? "Kodni o'zgartirish" : "Ilovaga kod qo'yish", setPin, { sub: S.lock ? 'Yoqilgan' : '4 xonali kod' }),
       D && item('face', 'Yuz yoki barmoq izi bilan ochish', toggleBio, { sw: bioOn() }),
-      D && item('shield', "O'chirishdan himoya", toggleProtect, { sw: D.isProtected(), sub: "Ilovani o'chirishda telefon kodi so'raladi" }),
       S.lock && item('lock', 'Hozir qulflash', () => lockNow()),
       S.lock && item('del', 'Kodni olib tashlash', removePin, { red: true })),
-    h('div', { class: 'sec' }, h('h3', {}, 'Chat foni'),
-      h('div', { class: 'walls' }, Object.entries(WALLS).map(([id, bg]) => h('button', {
+    h('div', { class: 'sec' }, h('h3', {}, IS_ADMIN ? 'Chat foni' : "Ko'rinish"),
+      IS_ADMIN && h('div', { class: 'walls' }, Object.entries(WALLS).map(([id, bg]) => h('button', {
         class: S.look.wall === id ? 'sel' : '', style: `background:${bg || 'linear-gradient(135deg,#d5e3a6,#8fc1a0)'}`, 'aria-label': `Fon: ${id}`,
         onclick: () => { S.look.wall = id; saveLook(); },
       }))),
-      item('image', 'Rasm yuklash', () => pick('image/*', async ([f]) => {
+      IS_ADMIN && item('image', 'Rasm yuklash', () => pick('image/*', async ([f]) => {
         const r = f && await shrink(f, 2200).catch(() => null);
         if (!r) return f && toast("Rasmni ochib bo'lmadi");
         S.wall = r.blob;
@@ -1021,6 +1200,7 @@ function changePhoto() {
 }
 function applyLook() {
   document.body.classList.toggle('dark', S.look.theme === 'dark');
+  if (!IS_ADMIN) return;
   const w = $('#wall');
   const own = S.look.wall === 'own' && S.wall;
   w.className = S.look.wall === 'std' ? '' : 'own';
@@ -1030,22 +1210,18 @@ function applyLook() {
 }
 function saveLook() { DB.put('kv', S.look, 'look'); applyLook(); drawPanel(); }
 
-async function checkUpdate() {
+// Tekshirish, yuklash va o'rnatishni Android va Windows qobig'i bajaradi
+function checkUpdate() {
   toast('Tekshirilmoqda…');
-  try {
-    const r = await fetch(`https://api.github.com/repos/${CONFIG.repo}/releases/latest`, { cache: 'no-store' });
-    if (r.status === 404) return toast('Hali yangi versiya chiqmagan');
-    if (!r.ok) throw new Error(r.status);
-    const next = String((await r.json()).tag_name).replace(/^v/, '');
-    const nums = (v) => v.split('.').map((x) => parseInt(x, 10) || 0);
-    const [a, b] = [nums(next), nums(CONFIG.version)];
-    const i = [0, 1, 2].find((k) => (a[k] || 0) !== (b[k] || 0));
-    if (i === undefined || (a[i] || 0) < (b[i] || 0)) return toast('Sizda eng yangi versiya');
-    if (await ask({ title: 'Yangi versiya bor', text: `${next} versiyasini yuklab olasizmi?`, ok: 'Yuklab olish' })) {
-      openUrl(`https://github.com/${CONFIG.repo}/releases/latest/download/PhoneServis.${IS_ADMIN ? 'exe' : 'apk'}`);
-    }
-  } catch { toast("Yangilanishni tekshirib bo'lmadi"); }
+  if (window.Droid) window.Droid.update();
+  else window.open('app://ui/update');
 }
+
+// Yangilanish holatini Android va Windows qobig'i shu yerga bildiradi
+window.onUpdate = (state, pct) => toast({
+  load: `Yangi versiya yuklanmoqda: ${pct}%`, install: "O'rnatilmoqda, ilova yopilib yangilanadi…",
+  latest: 'Sizda eng yangi versiya', busy: 'Yangilanish allaqachon yuklanmoqda', cancel: "O'rnatish bekor qilindi",
+}[state] || "Yangilab bo'lmadi. Internetni tekshirib, qayta urinib ko'ring");
 
 /* ---------- birinchi ochilish ---------- */
 function connect() {
@@ -1077,6 +1253,7 @@ function showSetup(error) {
 }
 function enter() {
   $('#app').hidden = false;
+  drawSeen();
   if (!IS_ADMIN && !S.peers.admin) S.peers.admin = { id: null, name: 'Phone Servis' };
   connect();
   if (!IS_ADMIN) openChat('admin');
@@ -1095,6 +1272,11 @@ function wire() {
   });
   text.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && IS_ADMIN) { e.preventDefault(); if (text.value.trim()) submit(); }
+    // Bo'sh maydonda yuqoriga tugmasi oxirgi xabarni tahrirlaydi
+    else if (e.key === 'ArrowUp' && !text.value && !S.edit) {
+      const m = S.msgs.findLast(canEdit);
+      if (m) { e.preventDefault(); setQuote(null, m); }
+    }
   });
   text.addEventListener('paste', (e) => {
     if (e.clipboardData.files.length) { e.preventDefault(); sendFiles(e.clipboardData.files); }
@@ -1119,6 +1301,7 @@ function wire() {
     }
     box.hidden = !box.hidden;
   };
+  wireSwipe($('#list'));
   const scroll = $('#scroll');
   scroll.addEventListener('scroll', () => {
     $('#down').hidden = atBottom();
@@ -1139,12 +1322,15 @@ function wire() {
   });
   addEventListener('online', () => { if (!Net.ready && !Net.stopped) { Net.retry = 0; Net.connect(); } });
 
-  // Ilova 30 soniyadan ko'p yopiq tursa, qaytganda kod so'raladi
+  // Telefonda ilovadan chiqilishi bilan qulflanadi (fayl tanlash oynasidan tashqari).
+  // Kompyuterda 30 soniyadan ko'p yopiq tursa, qaytganda kod so'raladi.
   let hiddenAt = 0;
   let timer;
   document.addEventListener('visibilitychange', () => {
     clearTimeout(timer);
+    if (document.hidden && !IS_ADMIN && !picking) return lockNow();
     if (document.hidden) { hiddenAt = Date.now(); timer = setTimeout(lockNow, 30000); return; }
+    picking = false;
     if (hiddenAt && Date.now() - hiddenAt > 30000) lockNow();
     if (S.locked && bioOn()) window.Droid.bioAuth();
     if (S.profile) {
@@ -1170,9 +1356,9 @@ window.onBack = () => {
   try {
     await DB.open();
     await Crypt.load();
-    const kv = await Promise.all(['profile', 'avatar', 'look', 'wall', 'lock', 'peers', 'policy'].map((k) => DB.get('kv', k)));
-    const [profile, av, look, wall, lock, peers, policy] = kv;
-    Object.assign(S, { profile, avatar: av || null, look: look || S.look, wall, lock: lock || null, peers: peers || {}, policy: policy || S.policy });
+    const kv = await Promise.all(['profile', 'avatar', 'look', 'wall', 'lock', 'peers', 'policy', 'share'].map((k) => DB.get('kv', k)));
+    const [profile, av, look, wall, lock, peers, policy, share] = kv;
+    Object.assign(S, { profile, avatar: av || null, look: look || S.look, wall, lock: lock || null, peers: peers || {}, policy: policy || S.policy, share: !!share });
     navigator.storage?.persist?.();
   } catch (e) {
     console.error(e);

@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
 
+    <!-- Faqat ilovaning o'zini yangilash uchun -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -36,20 +40,5 @@
             android:name=".LinkService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging" />
-
-        <!-- Faqat foydalanuvchi sozlamalardan o'zi yoqsa ishlaydi -->
-        <receiver
-            android:name=".GuardReceiver"
-            android:description="@string/guard_info"
-            android:exported="true"
-            android:label="Phone Servis"
-            android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/guard" />
-            <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-            </intent-filter>
-        </receiver>
     </application>
 </manifest>

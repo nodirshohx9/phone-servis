@@ -1,5 +1,7 @@
 'use strict';
-const { app, BrowserWindow, Menu, Tray, nativeImage, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, net, protocol, session, shell } = require('electron');
+const cp = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -25,8 +27,63 @@ function show() {
   win.focus();
 }
 
+/* ---------- yangilanish: yuklab oladi, SHA-256 bilan tekshiradi va o'rnatuvchini ishga tushiradi ---------- */
+const RELEASES = 'https://github.com/nodirshohx9/phone-servis/releases';
+let updating = false;
+function tellUpdate(state, pct = 0) {
+  win?.webContents.executeJavaScript(`window.onUpdate?.(${JSON.stringify(state)}, ${Number(pct)})`).catch(() => {});
+}
+function newer(a, b) {
+  const [x, y] = [a, b].map((v) => v.split('.').map((n) => parseInt(n, 10) || 0));
+  const i = [0, 1, 2].find((k) => (x[k] || 0) !== (y[k] || 0));
+  return i !== undefined && (x[i] || 0) > (y[i] || 0);
+}
+async function update() {
+  if (updating) return tellUpdate('busy');
+  updating = true;
+  try {
+    // GitHub API emas, oddiy fayl: API bir manzildan soatiga 60 ta so'rov bilan cheklangan
+    const info = await net.fetch(`${RELEASES}/latest/download/version.json`, { cache: 'no-store' });
+    if (!info.ok) throw new Error('version.json ' + info.status);
+    const { version, exe } = await info.json();
+    if (!/^\d+\.\d+\.\d+$/.test(version) || !/^[0-9a-f]{64}$/.test(exe)) throw new Error("version.json noto'g'ri");
+    if (!newer(version, app.getVersion())) return tellUpdate('latest');
+    const res = await net.fetch(`${RELEASES}/download/v${version}/PhoneServis.exe`);
+    if (!res.ok) throw new Error('Yuklash ' + res.status);
+    const dir = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'phone-servis-'));
+    const file = path.join(dir, 'PhoneServis.exe');
+    const out = await fs.promises.open(file, 'w');
+    const hash = crypto.createHash('sha256');
+    const total = Number(res.headers.get('content-length')) || 0;
+    let done = 0;
+    let shown = -1;
+    try {
+      for await (const part of res.body) {
+        hash.update(part);
+        await out.writeFile(part);
+        done += part.length;
+        const pct = total ? Math.floor((done / total) * 100) : 0;
+        if (pct !== shown) { shown = pct; tellUpdate('load', pct); }
+      }
+    } finally { await out.close(); }
+    if (hash.digest('hex') !== exe) {
+      await fs.promises.rm(dir, { recursive: true, force: true });
+      throw new Error('Fayl buzilgan');
+    }
+    tellUpdate('install');
+    const child = cp.spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' });
+    await new Promise((ok, no) => { child.once('spawn', ok); child.once('error', no); });
+    child.unref();
+    app.quit();
+  } catch (e) {
+    console.error('Yangilanish:', e.message);
+    tellUpdate('error');
+  } finally { updating = false; }
+}
+
 function openLink(url) {
   if (url.startsWith('app://ui/focus')) show();
+  else if (url === 'app://ui/update') update();
   else if (/^https:\/\//i.test(url)) shell.openExternal(url);
 }
 

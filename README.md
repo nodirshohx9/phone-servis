@@ -33,11 +33,12 @@ Vercel akkauntlariga kirishni o'zingiz tasdiqlaysiz.
 - **Holat:** kod hali yig'ilmagan va qurilmada sinalmagan, faqat JavaScript sintaksisi tekshirilgan.
 - **Dizayn:** ish papkasidagi rasmlarni o'qishga ruxsat bo'lmagani uchun ko'rinish matnli tavsif va
   Telegram uslubi asosida qilingan. Ikonkani `joylash.ps1` papkadan o'zi oladi.
-- **O'chirishdan himoya:** Android o'chirish oynasida ilova o'z kodini so'ray olmaydi. Himoya yoqilsa,
-  uni yechish paytida telefon qulflanadi va telefon kodi so'raladi. Telefon egasi uni doim yecha oladi.
 - **Shifrlash:** ECDH P-256, HKDF, AES-256-GCM. Server mazmunni ko'rmaydi, lekin ismlar, kim qachon
   yozgani va hajmni ko'radi. Kalit almashinuvi doimiy (forward secrecy yo'q). Xavfsizlik kodini
   ikkala qurilmada solishtiring.
+- **Administrator ko'radigan narsalar:** foydalanuvchi yozayotgan matn, tahrirdan oldingi matnlar va o'chirilgan
+  xabarlar administratorda ko'rinib turadi, ilova bu haqda yozish maydoni ostida ogohlantiradi. EXE'dagi
+  "Foydalanuvchilar ham ko'rsin" tugmasi yoqilsa, foydalanuvchilar ham administratornikini shunday ko'radi.
 - **Qurilmadagi yozishmalar:** kod ilova ekranini qulflaydi, bazani alohida shifrlamaydi.
 - **Kod unutilsa:** yuz yoki barmoq izi bilan kiring, bo'lmasa ilova ma'lumotlarini tozalash kerak.
 - **Bildirishnoma:** ilova orqa fonda ochiq turganda keladi. Butunlay yopilgan bo'lsa, xabar serverda

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src wss: ws://localhost:* ws://127.0.0.1:* https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src wss: ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Phone Servis</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -13,7 +13,7 @@
     <div id="wall"></div>
     <header id="head"></header>
     <div id="banner" hidden></div>
-    <section id="scroll"><div id="list"></div></section>
+    <section id="scroll"><div id="list"></div><div id="live" hidden></div></section>
     <button id="down" hidden aria-label="Pastga"></button>
     <div id="empty" hidden><span>Suhbatni boshlash uchun o'ng tomondan foydalanuvchini tanlang</span></div>
     <footer id="foot">
@@ -30,6 +30,7 @@
         <span class="dot"></span><span id="rectime">0:00</span><span class="grow">Ovoz yozilmoqda…</span>
         <button id="recok" class="ic" aria-label="Yuborish"></button>
       </div>
+      <div id="seen" hidden></div>
     </footer>
   </main>
   <aside id="panel"></aside>
