@@ -6,14 +6,19 @@ permissions:
   contents: write
 
 env:
-  APP_VERSION: 1.0.${{ github.run_number }}
-  APP_CODE: ${{ github.run_number }}
   SERVER_URL: ${{ vars.SERVER_URL }}
 
 jobs:
   windows:
     runs-on: windows-latest
     steps:
+      # 1.0.7 gacha qo'lda chiqarilgan: 3-yig'ish 1.0.8 bo'ladi
+      - name: Versiya raqami
+        shell: bash
+        run: |
+          n=$((GITHUB_RUN_NUMBER + 5))
+          echo "APP_VERSION=1.0.$n" >> "$GITHUB_ENV"
+          echo "APP_CODE=$n" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
@@ -29,6 +34,13 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
+      # 1.0.7 gacha qo'lda chiqarilgan: 3-yig'ish 1.0.8 bo'ladi
+      - name: Versiya raqami
+        shell: bash
+        run: |
+          n=$((GITHUB_RUN_NUMBER + 5))
+          echo "APP_VERSION=1.0.$n" >> "$GITHUB_ENV"
+          echo "APP_CODE=$n" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
@@ -60,6 +72,13 @@ jobs:
     needs: [windows, android]
     runs-on: ubuntu-latest
     steps:
+      # 1.0.7 gacha qo'lda chiqarilgan: 3-yig'ish 1.0.8 bo'ladi
+      - name: Versiya raqami
+        shell: bash
+        run: |
+          n=$((GITHUB_RUN_NUMBER + 5))
+          echo "APP_VERSION=1.0.$n" >> "$GITHUB_ENV"
+          echo "APP_CODE=$n" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with: { merge-multiple: true }
       # Ilovalar yangi versiyani shu fayldan biladi
