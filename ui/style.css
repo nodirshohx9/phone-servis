@@ -121,7 +121,7 @@ svg{width:24px;height:24px;fill:currentColor;display:block;flex:none}
 .menu button:hover{background:var(--hover)}.menu svg{color:var(--dim);width:21px;height:21px}.menu .red,.menu .red svg{color:var(--red)}
 .view{position:absolute;inset:0;background:rgba(0,0,0,.93);display:grid;place-items:center;color:#fff}
 .view img{max-width:100vw;max-height:100vh;object-fit:contain}.view .ic{position:absolute;top:12px;right:12px;color:#fff;background:rgba(0,0,0,.4)}.view .ic+.ic{right:64px}
-#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:rgba(20,28,36,.93);color:#fff;border-radius:10px;padding:10px 17px;z-index:80;max-width:88vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:rgba(20,28,36,.93);color:#fff;border-radius:10px;padding:10px 17px;z-index:10002;max-width:88vw;text-align:center}
 
 #setup,#lock{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}
 #setup{z-index:30}#lock{z-index:50}
@@ -161,3 +161,4 @@ body:not(.exe) .bub{user-select:none;-webkit-user-select:none}
 .help-row{display:flex;gap:8px;align-items:center}
 .help-row input{flex:1;min-width:0;background:#111;color:#fff;border:1px solid #333;border-radius:8px;padding:10px 12px}
 .help-row button{background:#3390ec;color:#fff;border-radius:8px;padding:10px 12px;white-space:nowrap}
+#helpOk{margin:14px 0 0;color:#8fd18f;font-size:14px}

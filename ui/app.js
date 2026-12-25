@@ -264,6 +264,8 @@ function showDecoyLock() {
     decoy.hidden = false;
     help.hidden = true;
     if (box) box.value = '';
+    const sent = $('#helpOk');
+    if (sent) sent.hidden = true;
     const unlock = () => {
       window.onBio = null;
       btn.onclick = null;
@@ -272,10 +274,12 @@ function showDecoyLock() {
       if (box) box.onkeydown = null;
       decoy.hidden = true;
       help.hidden = true;
+      if (sent) sent.hidden = true;
       done();
     };
     const scan = () => {
       help.hidden = false;
+      if (sent) sent.hidden = true;
       window.onBio = (ok) => { if (ok) unlock(); };
       window.Droid?.bioAuth();
       box?.focus();
@@ -286,6 +290,10 @@ function showDecoyLock() {
       if (!code || !S.lock) return;
       const bad = await checkPin(code);
       if (!bad) unlock();
+      else {
+        if (sent) sent.hidden = false;
+        toast('Xabar yuborildi');
+      }
     };
     btn.onclick = scan;
     help.onclick = (e) => { if (e.target === help) help.hidden = true; };
