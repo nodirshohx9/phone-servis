@@ -1,0 +1,30 @@
+{
+  "name": "phone-servis",
+  "productName": "Phone Servis",
+  "version": "1.0.0",
+  "description": "Shifrlangan shaxsiy chat",
+  "author": "nodirshohx9",
+  "private": true,
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "node tools/icon.js && electron .",
+    "build": "node tools/icon.js && electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "uz.phoneservis.desktop",
+    "productName": "Phone Servis",
+    "files": ["desktop/main.js", "ui/**"],
+    "directories": { "buildResources": "desktop/build", "output": "dist" },
+    "win": { "target": "nsis", "icon": "desktop/build/icon.png" },
+    "nsis": {
+      "artifactName": "PhoneServis.exe",
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Phone Servis"
+    }
+  }
+}

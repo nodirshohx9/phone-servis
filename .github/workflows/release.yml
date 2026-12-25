@@ -1,0 +1,67 @@
+name: Ilovalarni yig'ish
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  APP_VERSION: 1.0.${{ github.run_number }}
+  APP_CODE: ${{ github.run_number }}
+  SERVER_URL: ${{ vars.SERVER_URL }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: node tools/config.js
+      - run: node tools/icon.js
+      - run: npx electron-builder --win nsis --publish never "-c.extraMetadata.version=$APP_VERSION"
+        shell: bash
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - uses: actions/upload-artifact@v4
+        with: { name: exe, path: dist/PhoneServis.exe, if-no-files-found: error }
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.10.2 }
+      - run: node tools/config.js
+      - run: node tools/icon.js
+      - name: Imzo kaliti
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 kiritilmagan. joylash.ps1 skriptini ishga tushiring."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/imzo.p12"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/imzo.p12" >> "$GITHUB_ENV"
+      - run: gradle assembleRelease --no-daemon
+        working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      - run: mv android/app/build/outputs/apk/release/app-release.apk PhoneServis.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: PhoneServis.apk, if-no-files-found: error }
+
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - run: gh release create "v$APP_VERSION" PhoneServis.exe PhoneServis.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Phone Servis $APP_VERSION" --notes "Phone Servis ilovasining yangi versiyasi"
+        env:
+          GH_TOKEN: ${{ github.token }}

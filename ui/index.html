@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src wss: ws://localhost:* ws://127.0.0.1:* https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Phone Servis</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" hidden>
+  <main id="chat">
+    <div id="wall"></div>
+    <header id="head"></header>
+    <div id="banner" hidden></div>
+    <section id="scroll"><div id="list"></div></section>
+    <button id="down" hidden aria-label="Pastga"></button>
+    <div id="empty" hidden><span>Suhbatni boshlash uchun o'ng tomondan foydalanuvchini tanlang</span></div>
+    <footer id="foot">
+      <div id="quote" hidden></div>
+      <div id="emoji" hidden></div>
+      <div id="bar">
+        <button id="clip" class="ic" aria-label="Biriktirish"></button>
+        <textarea id="text" rows="1" placeholder="Xabar" maxlength="8000"></textarea>
+        <button id="smile" class="ic" aria-label="Emoji"></button>
+        <button id="send" class="ic" aria-label="Ovozli xabar"></button>
+      </div>
+      <div id="rec" hidden>
+        <button id="recx" class="ic" aria-label="Bekor qilish"></button>
+        <span class="dot"></span><span id="rectime">0:00</span><span class="grow">Ovoz yozilmoqda…</span>
+        <button id="recok" class="ic" aria-label="Yuborish"></button>
+      </div>
+    </footer>
+  </main>
+  <aside id="panel"></aside>
+</div>
+<div id="setup" hidden></div>
+<div id="layer"></div>
+<div id="lock" hidden></div>
+<div id="call" hidden></div>
+<div id="toast" hidden></div>
+<input id="file" type="file" multiple hidden>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="call.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

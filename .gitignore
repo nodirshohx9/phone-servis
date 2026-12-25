@@ -1,0 +1,17 @@
+node_modules/
+dist/
+data/
+maxfiy/
+.vercel/
+.env*
+*.p12
+*.pem
+ish.json
+desktop/build/
+ui/icon.png
+site/icon.png
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/res/mipmap-xxxhdpi/

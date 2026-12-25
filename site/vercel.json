@@ -1,0 +1,6 @@
+{
+  "redirects": [
+    { "source": "/PhoneServis.exe", "destination": "https://github.com/nodirshohx9/phone-servis/releases/latest/download/PhoneServis.exe", "permanent": false },
+    { "source": "/PhoneServis.apk", "destination": "https://github.com/nodirshohx9/phone-servis/releases/latest/download/PhoneServis.apk", "permanent": false }
+  ]
+}

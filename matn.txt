@@ -1,0 +1,51 @@
+# Phone Servis
+
+Shifrlangan shaxsiy chat: Windows ilovasi (administrator) va Android ilovasi (foydalanuvchi).
+Har bir foydalanuvchi faqat administrator bilan yozishadi, boshqa foydalanuvchilarni ko'rmaydi.
+Joylashuv kuzatuvi va telefonni masofadan boshqarish yo'q.
+
+## Joylash
+
+```
+powershell -ExecutionPolicy Bypass -File joylash.ps1
+```
+
+Skript kodni GitHub'ga yuklaydi, APK imzo kalitini yaratadi, Render'da server ochishga yo'naltiradi,
+EXE va APK'ni GitHub Actions'da yig'adi va yuklab olish saytini Vercel'ga qo'yadi. GitHub, Render va
+Vercel akkauntlariga kirishni o'zingiz tasdiqlaysiz.
+
+- `maxfiy/` papkasining nusxasini saqlang: kalit yo'qolsa, APK yangilanishlari o'rnatilmaydi.
+- EXE'ga kirish kaliti: Render'dagi `ADMIN_KEY`.
+- Yangi versiya: o'zgarishlarni saqlab, skriptni yana ishga tushiring.
+
+## Tuzilishi
+
+| Papka | Vazifasi |
+|---|---|
+| `ui/` | Ikkala ilova uchun umumiy ekran, shifrlash, chat va qo'ng'iroqlar |
+| `desktop/` | Windows qobig'i (Electron) |
+| `android/` | Android qobig'i |
+| `server/` | Shifrlangan paketlarni yetkazuvchi server |
+| `site/` | Yuklab olish sahifasi |
+
+## Bilish kerak
+
+- **Holat:** kod hali yig'ilmagan va qurilmada sinalmagan, faqat JavaScript sintaksisi tekshirilgan.
+- **Dizayn:** ish papkasidagi rasmlarni o'qishga ruxsat bo'lmagani uchun ko'rinish matnli tavsif va
+  Telegram uslubi asosida qilingan. Ikonkani `joylash.ps1` papkadan o'zi oladi.
+- **O'chirishdan himoya:** Android o'chirish oynasida ilova o'z kodini so'ray olmaydi. Himoya yoqilsa,
+  uni yechish paytida telefon qulflanadi va telefon kodi so'raladi. Telefon egasi uni doim yecha oladi.
+- **Shifrlash:** ECDH P-256, HKDF, AES-256-GCM. Server mazmunni ko'rmaydi, lekin ismlar, kim qachon
+  yozgani va hajmni ko'radi. Kalit almashinuvi doimiy (forward secrecy yo'q). Xavfsizlik kodini
+  ikkala qurilmada solishtiring.
+- **Qurilmadagi yozishmalar:** kod ilova ekranini qulflaydi, bazani alohida shifrlamaydi.
+- **Kod unutilsa:** yuz yoki barmoq izi bilan kiring, bo'lmasa ilova ma'lumotlarini tozalash kerak.
+- **Bildirishnoma:** ilova orqa fonda ochiq turganda keladi. Butunlay yopilgan bo'lsa, xabar serverda
+  kutadi va ilova ochilganda keladi.
+- **Bepul Render:** foydalanilmasa uxlaydi va diski vaqtinchalik. Qayta ishga tushsa, hali yetkazilmagan
+  xabarlar yo'qolishi mumkin. Doimiy ishlatish uchun disk ulab, `DATA_DIR` ni o'sha yerga ko'rsating.
+- **Qo'ng'iroq:** ayrim mobil tarmoqlarda ulanish uchun TURN server kerak (`ui/config.js`, `ice`).
+- **Fayl chegarasi:** 20 MB.
+
+
+Phone Servis chatining kompyuter va telefon ilovalari, serveri hamda yuklab olish saytining kodi yozildi, lekin ilovalar hali yig'ilmagan va sinalmagan, kod ham, sayt ham internetga joylanmagan, chunki bunga ruxsat berilmadi. Rasmlar papkangiz ham ochilmagani uchun dizaynni Telegram uslubida va yozganlaringizga qarab qildim; papkadagi joylash skriptini ishga tushirib, akkauntlaringizga kirsangiz, u ikonkangizni olib, ilovalarni yig'adi va hammasini joylaydi. Android ilovani o'chirishda uning o'z kodini so'rashga yo'l qo'ymaydi, shuning uchun himoyani yoqsangiz, uni yechishda telefon qulflanib, telefonning o'z kodi so'raladi.
