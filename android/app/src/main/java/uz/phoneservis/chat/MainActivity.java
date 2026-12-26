@@ -69,6 +69,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean scanning;
     private volatile boolean updating;
     private BroadcastReceiver installResult;
+    private BroadcastReceiver screenOff;
     private int nextNote = 100;
     private final List<Integer> notes = new ArrayList<>();
 
@@ -144,6 +145,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         listenInstall();
+        watchScreenOff();
         ContextCompat.startForegroundService(this, new Intent(this, LinkService.class));
         if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
             notePermission.launch(Manifest.permission.POST_NOTIFICATIONS);
@@ -172,8 +174,26 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         stopService(new Intent(this, LinkService.class));
         unregisterReceiver(installResult);
+        if (screenOff != null) unregisterReceiver(screenOff);
         if (web != null) web.destroy();
         super.onDestroy();
+    }
+
+    /* Yon tugma ekranni o'chirsa ilova yopiladi va oxirgi ilovalar qatoridan chiqadi. */
+    private void watchScreenOff() {
+        screenOff = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (!Intent.ACTION_SCREEN_OFF.equals(intent.getAction()) || isFinishing()) return;
+                AudioManager audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (audio != null && audio.getMode() == AudioManager.MODE_IN_COMMUNICATION) return;
+                if (web != null) web.evaluateJavascript("window.onLeave && window.onLeave()", null);
+                stopService(new Intent(MainActivity.this, LinkService.class));
+                finishAndRemoveTask();
+            }
+        };
+        ContextCompat.registerReceiver(this, screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF),
+                ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     private boolean granted(String permission) {
