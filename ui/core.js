@@ -227,13 +227,13 @@ const Net = {
       const { signPub, dhPub, dhSig } = Crypt.me;
       ws.send(JSON.stringify({
         t: 'auth', name: Net.name, signPub, dhPub, dhSig, adminKey: Net.adminKey,
-        away: !!document.hidden, sig: await Crypt.sign('ps-auth|' + m.nonce),
+        away: document.hidden || !document.hasFocus(), sig: await Crypt.sign('ps-auth|' + m.nonce),
       }));
     } else if (m.t === 'ready') {
       Net.retry = 0;
       Net.inflight.clear();
-      await Net.on.ready(m);
       Net.ready = true;
+      await Net.on.ready(m);
       Net.on.state(true);
       Net.flush();
     } else if (m.t === 'denied') {

@@ -118,7 +118,8 @@ const removed = (id) => !!state.policy?.removed.includes(id);
 function record(id) {
   const u = id === state.admin?.id ? state.admin : state.users[id];
   const ws = online.get(id);
-  return u && { ...u, role: u === state.admin ? 'admin' : 'user', online: !!ws && !ws.away };
+  const live = !!ws && !ws.away && (!ws.presence || Date.now() - ws.pulse < 12000);
+  return u && { ...u, role: u === state.admin ? 'admin' : 'user', online: live };
 }
 function announce(id) {
   const peer = record(id);
@@ -179,7 +180,9 @@ async function auth(ws, m) {
   clearTimeout(ws.authTimer);
   online.get(id)?.close(4001, 'yangi ulanish');
   ws.id = id;
+  ws.presence = typeof m.away === 'boolean';
   ws.away = !!m.away;
+  ws.pulse = Date.now();
   online.set(id, ws);
   const isAdmin = id === state.admin?.id;
   const peers = isAdmin
@@ -208,12 +211,16 @@ function control(ws, m) {
       break;
     }
     case 'away':
+      ws.presence = true;
+      ws.pulse = Date.now();
       if (ws.away) break;
       ws.away = true;
       if (rec) { rec.seen = Date.now(); save(); }
       announce(ws.id);
       break;
     case 'here':
+      ws.presence = true;
+      ws.pulse = Date.now();
       if (!ws.away) break;
       ws.away = false;
       announce(ws.id);
@@ -313,6 +320,16 @@ setInterval(() => {
     ws.alive = false;
     ws.ping();
   }
-}, 30000).unref();
+}, 10000).unref();
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, ws] of online) {
+    if (!ws.presence || ws.away || now - ws.pulse < 12000) continue;
+    ws.away = true;
+    const rec = id === state.admin?.id ? state.admin : state.users[id];
+    if (rec) { rec.seen = now; save(); }
+    announce(id);
+  }
+}, 3000).unref();
 
 server.listen(PORT, () => console.log(`Phone Servis serveri: ${PORT}`));

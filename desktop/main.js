@@ -124,6 +124,13 @@ function createWindow() {
     e.preventDefault();
     win.hide();
   });
+  const tell = (fn) => win?.webContents.executeJavaScript(`window.${fn}&&window.${fn}()`).catch(() => {});
+  win.on('hide', () => tell('onLeave'));
+  win.on('minimize', () => tell('onLeave'));
+  win.on('blur', () => tell('onLeave'));
+  win.on('show', () => tell('onReturn'));
+  win.on('restore', () => tell('onReturn'));
+  win.on('focus', () => tell('onReturn'));
   win.on('closed', () => { win = null; });
   win.loadURL('app://ui/index.html');
 }

@@ -244,12 +244,12 @@ async function checkPin(code) {
 }
 const bioOn = () => !!(S.lock?.bio && window.Droid?.bioAvailable());
 const verifyPin = () => (S.lock ? pinScreen({ title: 'Hozirgi kodni kiriting', check: checkPin, cancel: true }) : Promise.resolve(true));
-const Presence = { here: true };
-const looking = () => !document.hidden && !S.locked;
+const Presence = { here: true, hold: false };
+const looking = () => !Presence.hold && !document.hidden && !S.locked && (!IS_ADMIN || document.hasFocus());
 function setHere(on) {
   on = !!on;
   Presence.here = on;
-  if (!Net.ready || Presence.sent === on) return;
+  if (!Net.ready) return;
   Presence.sent = on;
   Net.json({ t: on ? 'here' : 'away' });
 }
@@ -1597,8 +1597,11 @@ function wire() {
     if (!IS_ADMIN) lockNow();
     else { hiddenAt = Date.now(); timer = setTimeout(lockNow, 30000); }
   };
-  window.onLeave = () => { if (!picking) setHere(false); };
-  window.onReturn = () => { if (!picking) setHere(looking()); };
+  window.onLeave = () => { if (!picking) { Presence.hold = true; setHere(false); } };
+  window.onReturn = () => { if (!picking) { Presence.hold = false; setHere(looking()); } };
+  addEventListener('blur', () => { if (IS_ADMIN && !picking) { Presence.hold = true; setHere(false); } });
+  addEventListener('focus', () => { if (!picking) { Presence.hold = false; setHere(looking()); } });
+  setInterval(() => { if (S.profile && Net.ready) setHere(looking()); }, 4000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return leftApp();
     picking = false;
