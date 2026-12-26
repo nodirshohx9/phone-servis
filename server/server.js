@@ -117,7 +117,8 @@ const blocked = (id) => !!state.policy?.blocked.includes(id);
 const removed = (id) => !!state.policy?.removed.includes(id);
 function record(id) {
   const u = id === state.admin?.id ? state.admin : state.users[id];
-  return u && { ...u, role: u === state.admin ? 'admin' : 'user', online: online.has(id) };
+  const ws = online.get(id);
+  return u && { ...u, role: u === state.admin ? 'admin' : 'user', online: !!ws && !ws.away };
 }
 function announce(id) {
   const peer = record(id);
@@ -178,6 +179,7 @@ async function auth(ws, m) {
   clearTimeout(ws.authTimer);
   online.get(id)?.close(4001, 'yangi ulanish');
   ws.id = id;
+  ws.away = !!m.away;
   online.set(id, ws);
   const isAdmin = id === state.admin?.id;
   const peers = isAdmin
@@ -205,6 +207,17 @@ function control(ws, m) {
       if (rec && name) { rec.name = name; save(); announce(ws.id); }
       break;
     }
+    case 'away':
+      if (ws.away) break;
+      ws.away = true;
+      if (rec) { rec.seen = Date.now(); save(); }
+      announce(ws.id);
+      break;
+    case 'here':
+      if (!ws.away) break;
+      ws.away = false;
+      announce(ws.id);
+      break;
     case 'policy': {
       if (!isAdmin) break;
       state.policy = { open: !!m.open, blocked: idList(m.blocked), removed: idList(m.removed), known: idList(m.known) };

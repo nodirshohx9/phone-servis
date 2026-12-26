@@ -41,6 +41,8 @@ Vercel akkauntlariga kirishni o'zingiz tasdiqlaysiz.
   "Foydalanuvchilar ham ko'rsin" tugmasi yoqilsa, foydalanuvchilar ham administratornikini shunday ko'radi.
 - **Qurilmadagi yozishmalar:** kod ilova ekranini qulflaydi, bazani alohida shifrlamaydi.
 - **Kod unutilsa:** yuz yoki barmoq izi bilan kiring, bo'lmasa ilova ma'lumotlarini tozalash kerak.
+- **Onlayn:** faqat ilova ekranda ochiq turganda. Chiqilsa, yopilsa yoki qulflansa oflayn
+  ko'rinadi, lekin xabar olish uchun ulanish saqlanadi.
 - **Bildirishnoma:** ilova orqa fonda ochiq turganda keladi va «Tizimda nosozlik» deb ko'rinadi.
   Har bir xabar alohida bildirishnoma. Butunlay yopilgan bo'lsa, xabar serverda kutadi va ilova
   ochilganda keladi.

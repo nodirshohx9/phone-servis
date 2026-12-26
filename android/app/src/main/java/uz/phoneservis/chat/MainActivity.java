@@ -151,12 +151,21 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (web != null && !isChangingConfigurations()) {
+            web.evaluateJavascript("window.onLeave && window.onLeave()", null);
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         NotificationManager manager = getSystemService(NotificationManager.class);
         manager.cancel(2);
         for (int id : notes) manager.cancel(id);
         notes.clear();
+        if (web != null) web.evaluateJavascript("window.onReturn && window.onReturn()", null);
     }
 
     @Override

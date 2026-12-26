@@ -244,14 +244,26 @@ async function checkPin(code) {
 }
 const bioOn = () => !!(S.lock?.bio && window.Droid?.bioAvailable());
 const verifyPin = () => (S.lock ? pinScreen({ title: 'Hozirgi kodni kiriting', check: checkPin, cancel: true }) : Promise.resolve(true));
+const Presence = { here: true };
+const looking = () => !document.hidden && !S.locked;
+function setHere(on) {
+  on = !!on;
+  Presence.here = on;
+  if (!Net.ready || Presence.sent === on) return;
+  Presence.sent = on;
+  Net.json({ t: on ? 'here' : 'away' });
+}
+
 async function lockNow() {
   if (!S.lock || S.locked) return;
   S.locked = true;
+  setHere(false);
   closeLayer();
   pushView();
   if (PLATFORM === 'apk') await showDecoyLock();
   else await pinScreen({ title: 'Kodni kiriting', check: checkPin, bio: bioOn() });
   S.locked = false;
+  setHere(looking());
   pushView();
   if (S.lock.fails) { S.lock.fails = 0; DB.put('kv', S.lock, 'lock'); }
   if (S.chat) markRead(S.chat);
@@ -587,6 +599,8 @@ Net.on.ready = async (m) => {
   if (IS_ADMIN) pushPolicy();
   await savePeers();
   if (!IS_ADMIN) tellCtl();
+  Presence.sent = undefined;
+  setHere(looking());
   drawAll();
 };
 Net.on.control = async (m) => {
@@ -610,7 +624,10 @@ Net.on.control = async (m) => {
   } else if (m.t === 'offline') Call.offline();
   else if (m.t === 'full') toast("Suhbatdoshning navbati to'lgan, xabar keyinroq yuboriladi");
 };
-Net.on.state = () => drawHead();
+Net.on.state = () => {
+  if (!Net.ready) Presence.sent = undefined;
+  drawHead();
+};
 Net.on.denied = (reason) => {
   if (reason === 'admin') return showSetup("Administrator kaliti noto'g'ri");
   S.denied = {
@@ -1573,12 +1590,20 @@ function wire() {
   // Kompyuterda 30 soniyadan ko'p yopiq tursa, qaytganda kod so'raladi.
   let hiddenAt = 0;
   let timer;
-  document.addEventListener('visibilitychange', () => {
+  const leftApp = () => {
+    if (picking) return;
+    setHere(false);
     clearTimeout(timer);
-    if (document.hidden && !IS_ADMIN && !picking) return lockNow();
-    if (document.hidden) { hiddenAt = Date.now(); timer = setTimeout(lockNow, 30000); return; }
+    if (!IS_ADMIN) lockNow();
+    else { hiddenAt = Date.now(); timer = setTimeout(lockNow, 30000); }
+  };
+  window.onLeave = () => { if (!picking) setHere(false); };
+  window.onReturn = () => { if (!picking) setHere(looking()); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return leftApp();
     picking = false;
     if (hiddenAt && Date.now() - hiddenAt > 30000) lockNow();
+    setHere(looking());
     if (S.locked && bioOn() && $('#decoy').hidden) window.Droid.bioAuth();
     if (S.profile) {
       if (!Net.ready && !Net.stopped) { Net.retry = 0; Net.connect(); }
@@ -1586,6 +1611,8 @@ function wire() {
       drawPanel();
     }
   });
+  addEventListener('pagehide', () => setHere(false));
+  addEventListener('freeze', () => setHere(false));
 }
 // Android "orqaga" tugmasi ham shu yerga keladi; false bo'lsa ilova orqa fonga o'tadi
 window.onBack = () => {

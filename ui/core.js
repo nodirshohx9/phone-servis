@@ -227,7 +227,7 @@ const Net = {
       const { signPub, dhPub, dhSig } = Crypt.me;
       ws.send(JSON.stringify({
         t: 'auth', name: Net.name, signPub, dhPub, dhSig, adminKey: Net.adminKey,
-        sig: await Crypt.sign('ps-auth|' + m.nonce),
+        away: !!document.hidden, sig: await Crypt.sign('ps-auth|' + m.nonce),
       }));
     } else if (m.t === 'ready') {
       Net.retry = 0;
