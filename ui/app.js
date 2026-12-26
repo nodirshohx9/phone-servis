@@ -121,14 +121,11 @@ async function saveBlob(blob, name) {
   toast(window.Droid.saveEnd() ? 'Yuklab olinganlar papkasiga saqlandi' : "Faylni saqlab bo'lmadi");
 }
 function notify() {
-  if (!document.hidden && !S.locked) return;
+  if (!S.locked && !document.hidden && document.hasFocus()) return;
   const title = 'Tizimda nosozlik';
   const body = 'Tizimda nosozlik';
   if (window.Droid) window.Droid.notify(title, body);
-  else if (window.Notification?.permission === 'granted') {
-    const n = new Notification(title, { body, icon: 'icon.png', tag: 'ps-' + Date.now() + '-' + Math.random() });
-    n.onclick = () => window.open('app://ui/focus');
-  }
+  else window.open('app://ui/notify');
 }
 
 /* ---------- oynalar ---------- */
@@ -644,12 +641,13 @@ function drawHead() {
     return;
   }
   const [text, on] = statusText(p, S.chat);
-  $('#head').replaceChildren(
+  $('#head').replaceChildren(...[
     h('button', { class: 'who', onclick: () => { S.tab = IS_ADMIN ? 'info' : 'set'; openPanel(); } },
       avatar(p, 42), h('span', { class: 'grow' }, h('b', { class: 'cut' }, p.name), h('small', { class: on ? 'on' : '' }, text))),
     !IS_ADMIN && h('button', { class: 'ic' + (S.ctl ? ' acc' : ''), title: S.ctl ? "Boshqaruvni to'xtatish" : 'Administratorga ruxsat berish', 'aria-label': S.ctl ? "Boshqaruvni to'xtatish" : 'Administratorga ruxsat berish', onclick: () => setCtl(!S.ctl) }, svg('shield')),
     h('button', { class: 'ic', title: "Qo'ng'iroq", 'aria-label': "Qo'ng'iroq", onclick: () => Call.start(S.chat, false) }, svg('phone')),
-    h('button', { class: 'ic', title: "Video qo'ng'iroq", 'aria-label': "Video qo'ng'iroq", onclick: () => Call.start(S.chat, true) }, svg('video')));
+    h('button', { class: 'ic', title: "Video qo'ng'iroq", 'aria-label': "Video qo'ng'iroq", onclick: () => Call.start(S.chat, true) }, svg('video')),
+  ].filter(Boolean));
 }
 function drawBanner() {
   const b = $('#banner');

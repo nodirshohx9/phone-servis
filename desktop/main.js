@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Menu, Tray, nativeImage, net, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, Notification, nativeImage, net, protocol, session, shell } = require('electron');
 const cp = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -81,9 +81,32 @@ async function update() {
   } finally { updating = false; }
 }
 
+const notes = [];
+let noteN = 0;
+function showNote() {
+  if (!Notification.isSupported()) return;
+  const id = 'n' + (++noteN);
+  const n = new Notification({
+    id,
+    groupId: id,
+    title: 'Tizimda nosozlik',
+    body: 'Tizimda nosozlik',
+    icon: path.join(UI, 'icon.png'),
+  });
+  n.on('click', show);
+  n.on('close', () => {
+    const i = notes.indexOf(n);
+    if (i >= 0) notes.splice(i, 1);
+  });
+  notes.push(n);
+  if (notes.length > 20) notes.shift()?.close();
+  n.show();
+}
+
 function openLink(url) {
   if (url.startsWith('app://ui/focus')) show();
   else if (url === 'app://ui/update') update();
+  else if (url.startsWith('app://ui/notify')) showNote();
   else if (/^https:\/\//i.test(url)) shell.openExternal(url);
 }
 
