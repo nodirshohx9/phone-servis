@@ -69,6 +69,8 @@ public class MainActivity extends AppCompatActivity {
     private boolean scanning;
     private volatile boolean updating;
     private BroadcastReceiver installResult;
+    private int nextNote = 100;
+    private final List<Integer> notes = new ArrayList<>();
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -151,7 +153,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        getSystemService(NotificationManager.class).cancel(2);
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        manager.cancel(2);
+        for (int id : notes) manager.cancel(id);
+        notes.clear();
     }
 
     @Override
@@ -398,13 +403,18 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void notify(String title, String text) {
             if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) return;
-            getSystemService(NotificationManager.class).notify(2,
+            int id = nextNote++;
+            if (nextNote > 999) nextNote = 100;
+            notes.add(id);
+            getSystemService(NotificationManager.class).notify(id,
                     new NotificationCompat.Builder(MainActivity.this, LinkService.MESSAGES)
                             .setSmallIcon(R.drawable.ic_msg)
                             .setContentTitle(title)
                             .setContentText(text)
                             .setContentIntent(LinkService.open(MainActivity.this))
                             .setAutoCancel(true)
+                            .setOnlyAlertOnce(false)
+                            .setGroup("nosozlik-" + id)
                             .setPriority(NotificationCompat.PRIORITY_HIGH)
                             .build());
         }

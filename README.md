@@ -41,8 +41,9 @@ Vercel akkauntlariga kirishni o'zingiz tasdiqlaysiz.
   "Foydalanuvchilar ham ko'rsin" tugmasi yoqilsa, foydalanuvchilar ham administratornikini shunday ko'radi.
 - **Qurilmadagi yozishmalar:** kod ilova ekranini qulflaydi, bazani alohida shifrlamaydi.
 - **Kod unutilsa:** yuz yoki barmoq izi bilan kiring, bo'lmasa ilova ma'lumotlarini tozalash kerak.
-- **Bildirishnoma:** ilova orqa fonda ochiq turganda keladi. Butunlay yopilgan bo'lsa, xabar serverda
-  kutadi va ilova ochilganda keladi.
+- **Bildirishnoma:** ilova orqa fonda ochiq turganda keladi va «Tizimda nosozlik» deb ko'rinadi.
+  Har bir xabar alohida bildirishnoma. Butunlay yopilgan bo'lsa, xabar serverda kutadi va ilova
+  ochilganda keladi.
 - **Bepul Render:** foydalanilmasa uxlaydi va diski vaqtinchalik. Qayta ishga tushsa, hali yetkazilmagan
   xabarlar yo'qolishi mumkin. Doimiy ishlatish uchun disk ulab, `DATA_DIR` ni o'sha yerga ko'rsating.
 - **Qo'ng'iroq:** ayrim mobil tarmoqlarda ulanish uchun TURN server kerak (`ui/config.js`, `ice`).

@@ -120,12 +120,14 @@ async function saveBlob(blob, name) {
   for (let i = 0; i < blob.size; i += 393216) window.Droid.saveChunk(b64(await blob.slice(i, i + 393216).arrayBuffer()));
   toast(window.Droid.saveEnd() ? 'Yuklab olinganlar papkasiga saqlandi' : "Faylni saqlab bo'lmadi");
 }
-function notify(title, body) {
+function notify() {
   if (!document.hidden && !S.locked) return;
-  if (S.lock) { title = 'Phone Servis'; body = 'Yangi xabar'; }
+  const title = 'Tizimda nosozlik';
+  const body = 'Tizimda nosozlik';
   if (window.Droid) window.Droid.notify(title, body);
   else if (window.Notification?.permission === 'granted') {
-    new Notification(title, { body, icon: 'icon.png' }).onclick = () => window.open('app://ui/focus');
+    const n = new Notification(title, { body, icon: 'icon.png', tag: 'ps-' + Date.now() + '-' + Math.random() });
+    n.onclick = () => window.open('app://ui/focus');
   }
 }
 
